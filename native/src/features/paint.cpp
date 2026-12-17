@@ -86,13 +86,15 @@ void SetBits(uint32_t& word, const BitField& field, uint32_t value) {
 }
 
 // cc::PaintFlags::Style / Cap
+constexpr uint32_t kButtCap = 0;
 constexpr uint32_t kFillStyle = 0;
 constexpr uint32_t kStrokeStyle = 1;
 constexpr uint32_t kRoundCap = 1;
 
 // Builds a cc::PaintFlags in `storage`. The default constructor leaves every sk_sp member
 // null, so the object owns nothing and needs no destructor call.
-const void* MakeFlags(uint8_t* storage, uint32_t color, bool stroke, float stroke_width) {
+const void* MakeFlags(uint8_t* storage, uint32_t color, bool stroke, float stroke_width,
+                      bool round_cap = true) {
   g_api.flags_ctor(storage);
   const float rgba[4] = {static_cast<float>((color >> 16) & 0xFF) / 255.f,
                          static_cast<float>((color >> 8) & 0xFF) / 255.f,
@@ -105,7 +107,7 @@ const void* MakeFlags(uint8_t* storage, uint32_t color, bool stroke, float strok
   SetBits(bits, g_api.antialias, 1);
   SetBits(bits, g_api.style, stroke ? kStrokeStyle : kFillStyle);
   if (stroke) {
-    SetBits(bits, g_api.cap, kRoundCap);
+    SetBits(bits, g_api.cap, round_cap ? kRoundCap : kButtCap);
   }
   memcpy(storage + g_api.off_bits, &bits, sizeof(bits));
   return storage;
@@ -298,7 +300,7 @@ void StrokeRoundRect(void* canvas, float x, float y, float width, float height, 
 }
 
 void StrokeLine(void* canvas, float x1, float y1, float x2, float y2, float stroke,
-                uint32_t color) {
+                uint32_t color, bool round_cap) {
   if (!(color >> 24)) {
     return;
   }
@@ -319,7 +321,7 @@ void StrokeLine(void* canvas, float x1, float y1, float x2, float y2, float stro
   alignas(16) uint8_t storage[kMaxPaintFlagsSize];
   const PointF from{x1, y1};
   const PointF to{x2, y2};
-  g_api.draw_line(canvas, &from, &to, MakeFlags(storage, color, true, stroke));
+  g_api.draw_line(canvas, &from, &to, MakeFlags(storage, color, true, stroke, round_cap));
 }
 
 int32_t DefaultTextWidth(std::u16string_view text) {

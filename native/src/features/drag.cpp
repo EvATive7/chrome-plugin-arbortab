@@ -15,6 +15,7 @@
 #include "core/ui_thread.h"
 #include "features/anim.h"
 #include "features/drag_preview.h"
+#include "features/drop_indicator.h"
 #include "features/layout.h"
 #include "features/paint.h"
 #include "link/server.h"
@@ -684,17 +685,7 @@ void PaintDropTarget(void* tab_view, void* canvas, int32_t width, int32_t height
     return;
   }
   const int zone = g_drop_zone;
-  if (zone == kZoneBlank) {
-    const float opacity = DropIndicatorOpacity();
-    if (opacity < 1.f) {
-      RequestTabRepaint(tab_view);
-    }
-    const uint32_t accent = AccentColor(ThemeInk(tab_view));
-    StrokeLine(canvas, 6.f, 1.5f, static_cast<float>(width) - 6.f, 1.5f, 2.f,
-               Fade(accent, opacity));
-    return;
-  }
-  if (zone != kZoneNest && zone != kZoneBefore && zone != kZoneAfter) {
+  if (zone != kZoneNest && zone != kZoneBefore && zone != kZoneAfter && zone != kZoneBlank) {
     return;
   }
   const float opacity = DropIndicatorOpacity();
@@ -705,15 +696,21 @@ void PaintDropTarget(void* tab_view, void* canvas, int32_t width, int32_t height
   const auto width_f = static_cast<float>(width);
   const auto height_f = static_cast<float>(height);
   if (zone == kZoneNest) {
-    const float radius = height_f / 2.f < 8.f ? height_f / 2.f : 8.f;
+    const float radius = DropStrokeRadius(height_f);
     FillRoundRect(canvas, 1.f, 1.f, width_f - 2.f, height_f - 2.f, radius,
                   Fade(WithAlpha(accent, 0x2E), opacity));
-    StrokeRoundRect(canvas, 1.f, 1.f, width_f - 2.f, height_f - 2.f, radius, 1.5f,
+    StrokeRoundRect(canvas, 1.f, 1.f, width_f - 2.f, height_f - 2.f, radius, kDropStrokeWidth,
                     Fade(accent, opacity));
     return;
   }
-  const float y = zone == kZoneBefore ? 1.5f : height_f - 1.5f;
-  StrokeLine(canvas, 6.f, y, width_f - 6.f, y, 2.f, Fade(accent, opacity));
+  const DropIndicatorKind kind =
+      zone == kZoneAfter ? DropIndicatorKind::kAfter : DropIndicatorKind::kBefore;
+  const DropGradientSegments stroke = BuildDropGradientStroke(width_f, height_f, kind);
+  for (size_t i = 0; i < stroke.count; ++i) {
+    const DropStrokeSegment& seg = stroke.segments[i];
+    StrokeLine(canvas, seg.x1, seg.y1, seg.x2, seg.y2, kDropStrokeWidth,
+               Fade(accent, seg.alpha * opacity), /*round_cap=*/false);
+  }
 }
 
 int CurrentDropTargetTabId() { return g_drop_target_tab; }

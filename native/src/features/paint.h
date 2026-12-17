@@ -41,8 +41,9 @@ void FillRoundRect(void* canvas, float x, float y, float width, float height, fl
                    uint32_t color);
 void StrokeRoundRect(void* canvas, float x, float y, float width, float height, float radius,
                      float stroke, uint32_t color);
-// Round-capped line.
-void StrokeLine(void* canvas, float x1, float y1, float x2, float y2, float stroke, uint32_t color);
+// Line stroke (round-capped by default; flat/butt cap avoids alpha double-blending at joins).
+void StrokeLine(void* canvas, float x1, float y1, float x2, float y2, float stroke, uint32_t color,
+                bool round_cap = true);
 
 // Small UI font (one step below the label default). Width/height are 0 when text is
 // unavailable.

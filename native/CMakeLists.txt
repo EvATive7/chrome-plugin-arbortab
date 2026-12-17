@@ -112,3 +112,8 @@ add_executable(drag_preview_test tests/drag_preview_test.cpp)
 target_include_directories(drag_preview_test PRIVATE src)
 target_compile_options(drag_preview_test PRIVATE /W4 /permissive- /Zc:__cplusplus /utf-8 /EHsc)
 add_test(NAME drag_preview_test COMMAND drag_preview_test)
+
+add_executable(drop_indicator_test tests/drop_indicator_test.cpp)
+target_include_directories(drop_indicator_test PRIVATE src)
+target_compile_options(drop_indicator_test PRIVATE /W4 /permissive- /Zc:__cplusplus /utf-8 /EHsc)
+add_test(NAME drop_indicator_test COMMAND drop_indicator_test)
