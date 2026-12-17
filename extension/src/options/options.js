@@ -12,6 +12,7 @@ const DEFAULTS = {
   animations: true,
   confirmThreshold: 0,
   newTabButtonIsChild: false,
+  externalLinkIsChild: false,
   highlightColor: 'auto',
 };
 
@@ -29,6 +30,7 @@ const fields = {
   accentCustom: $('accentCustom'),
   accentColor: $('accentColor'),
   newTabButtonIsChild: $('newTabButtonIsChild'),
+  externalLinkIsChild: $('externalLinkIsChild'),
   confirmThreshold: $('confirmThreshold'),
 };
 
@@ -82,6 +84,7 @@ function render() {
     $('accent-swatch').style.setProperty('--swatch', customColor);
   }
   fields.newTabButtonIsChild.checked = config.newTabButtonIsChild;
+  fields.externalLinkIsChild.checked = config.externalLinkIsChild;
   fields.confirmThreshold.value = config.confirmThreshold;
   $('confirmDown').disabled = config.confirmThreshold <= 0;
   $('confirmUp').disabled = config.confirmThreshold >= 99;
@@ -184,7 +187,7 @@ function update(patch) {
 }
 
 fields.indent.addEventListener('input', () => update({ indent: Number(fields.indent.value) }));
-for (const name of ['showGuides', 'showCount', 'animations', 'newTabButtonIsChild']) {
+for (const name of ['showGuides', 'showCount', 'animations', 'newTabButtonIsChild', 'externalLinkIsChild']) {
   fields[name].addEventListener('change', () => update({ [name]: fields[name].checked }));
 }
 const toArgb = (css) => `#FF${css.slice(1).toUpperCase()}`;

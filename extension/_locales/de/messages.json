@@ -28,6 +28,8 @@
   "behaviour": { "message": "Verhalten" },
   "plusOpensChild": { "message": "Plus-Schaltfläche erstellt einen Untertab" },
   "plusOpensChildHint": { "message": "Von der Plus-Schaltfläche geöffnete Tabs werden Untertabs des aktuell aktiven Tabs" },
+  "externalLinkOpensChild": { "message": "Externe Links als Untertab öffnen" },
+  "externalLinkOpensChildHint": { "message": "Aus anderen Apps geöffnete Links werden Untertabs des aktuell aktiven Tabs (Aus: als Stamm-Tab am Ende)" },
   "askClosingTree": { "message": "Vor dem Schließen eines Baums nachfragen" },
   "askClosingTreeHint": { "message": "Nachfragen, wenn mindestens so viele Nachfahren mitgeschlossen werden (0 = nie)" },
   "previewProjectNotes": { "message": "Projektnotizen" },

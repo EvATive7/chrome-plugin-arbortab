@@ -28,6 +28,8 @@
   "behaviour": { "message": "Comportement" },
   "plusOpensChild": { "message": "Le bouton plus crée un onglet enfant" },
   "plusOpensChildHint": { "message": "Les onglets ouverts avec le bouton plus deviennent des enfants de l'onglet actif" },
+  "externalLinkOpensChild": { "message": "Ouvrir les liens externes comme onglet enfant" },
+  "externalLinkOpensChildHint": { "message": "Les liens ouverts depuis d’autres applications deviennent des enfants de l’onglet actif (désactivé : racine à la fin)" },
   "askClosingTree": { "message": "Demander avant de fermer un arbre" },
   "askClosingTreeHint": { "message": "Demander si la fermeture entraîne celle d’au moins autant de descendants (0 = jamais)" },
   "previewProjectNotes": { "message": "Notes du projet" },

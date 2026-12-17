@@ -28,6 +28,8 @@
   "behaviour": { "message": "Behaviour" },
   "plusOpensChild": { "message": "Plus button creates a child tab" },
   "plusOpensChildHint": { "message": "Make tabs opened by the plus button children of the currently active tab" },
+  "externalLinkOpensChild": { "message": "External links open as a child tab" },
+  "externalLinkOpensChildHint": { "message": "Make links opened from other apps children of the currently active tab (off: open at the end as a root)" },
   "askClosingTree": { "message": "Ask before closing a tree" },
   "askClosingTreeHint": { "message": "When closing a tab would close at least this many descendants (0 = never ask)" },
   "previewProjectNotes": { "message": "Project notes" },

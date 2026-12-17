@@ -28,6 +28,8 @@
   "behaviour": { "message": "Comportamiento" },
   "plusOpensChild": { "message": "El botón más crea una pestaña hija" },
   "plusOpensChildHint": { "message": "Hace que las pestañas abiertas con el botón más sean hijas de la pestaña activa" },
+  "externalLinkOpensChild": { "message": "Abrir enlaces externos como pestaña hija" },
+  "externalLinkOpensChildHint": { "message": "Hace que los enlaces abiertos desde otras aplicaciones sean hijos de la pestaña activa (desactivado: raíz al final)" },
   "askClosingTree": { "message": "Preguntar antes de cerrar un árbol" },
   "askClosingTreeHint": { "message": "Preguntar cuando al cerrar una pestaña se cierren al menos estos descendientes (0 = nunca)" },
   "previewProjectNotes": { "message": "Notas del proyecto" },

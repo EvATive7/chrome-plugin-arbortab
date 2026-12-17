@@ -399,3 +399,62 @@ export function displayState(state, tabIds = preorder(state)) {
   }
   return { windowTabs: [...tabIds], tabs };
 }
+
+/**
+ * Identifies an external link opened into an existing window: Chrome sets openerTabId to the
+ * active tab and activates the new tab, but (unlike in-page target="_blank" / window.open,
+ * whose synchronous onCreated payload has no pendingUrl) already populates createdPendingUrl
+ * and appends the tab at the end of the strip.
+ */
+export function isExternalLinkTab({
+  createdPendingUrl = '',
+  active = false,
+  index = -1,
+  stripLength = 0,
+  hasOpener = false,
+  isNewTab = false,
+  isExtensionRoot = false,
+}) {
+  return Boolean(
+    hasOpener
+    && !isNewTab
+    && !isExtensionRoot
+    && active
+    && createdPendingUrl
+    && stripLength > 0
+    && index === stripLength - 1,
+  );
+}
+
+/**
+ * Decides where a newly created tab belongs in the tree:
+ * - `{ parentId: openerId, appendAsLastRoot: false }` to nest as last child of its opener
+ * - `{ parentId: null, appendAsLastRoot: true }` to place as root at the end of the strip
+ * - `{ parentId: null, appendAsLastRoot: false }` to leave as root at its strip position
+ */
+export function decideNewTabPlacement({
+  hasOpener,
+  openerId = null,
+  tabIsTree = true,
+  openerIsTree = true,
+  isExtensionRoot = false,
+  isNewTab = false,
+  externalLink = false,
+  newTabButtonIsChild = false,
+  externalLinkIsChild = false,
+}) {
+  if (!hasOpener || openerId == null || !tabIsTree || !openerIsTree || isExtensionRoot) {
+    return { parentId: null, appendAsLastRoot: false };
+  }
+  if (isNewTab) {
+    return newTabButtonIsChild
+      ? { parentId: openerId, appendAsLastRoot: false }
+      : { parentId: null, appendAsLastRoot: false };
+  }
+  if (externalLink) {
+    return externalLinkIsChild
+      ? { parentId: openerId, appendAsLastRoot: false }
+      : { parentId: null, appendAsLastRoot: true };
+  }
+  return { parentId: openerId, appendAsLastRoot: false };
+}

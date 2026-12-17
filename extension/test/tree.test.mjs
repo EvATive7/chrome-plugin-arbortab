@@ -240,3 +240,97 @@ test('displayState reports depth, hidden flags and child counts', () => {
   assert.equal(display.tabs[2].hidden, true);
   assert.equal(display.tabs[2].depth, 1);
 });
+
+test('isExternalLinkTab distinguishes external links from in-page openings', () => {
+  // External link: active tab at end of strip with synchronous pendingUrl and an opener.
+  assert.equal(tree.isExternalLinkTab({
+    createdPendingUrl: 'https://example.com/',
+    active: true,
+    index: 3,
+    stripLength: 4,
+    hasOpener: true,
+  }), true);
+
+  // target="_blank" / window.open has no pendingUrl in the synchronous onCreated payload.
+  assert.equal(tree.isExternalLinkTab({
+    createdPendingUrl: '',
+    active: true,
+    index: 3,
+    stripLength: 4,
+    hasOpener: true,
+  }), false);
+
+  // Middle-click / Ctrl+click opens in background (active=false).
+  assert.equal(tree.isExternalLinkTab({
+    createdPendingUrl: 'https://example.com/',
+    active: false,
+    index: 1,
+    stripLength: 4,
+    hasOpener: true,
+  }), false);
+
+  // Foreground in-page link inserted beside non-last opener is not at the end of the strip.
+  assert.equal(tree.isExternalLinkTab({
+    createdPendingUrl: 'https://example.com/',
+    active: true,
+    index: 1,
+    stripLength: 4,
+    hasOpener: true,
+  }), false);
+
+  // New tab page (+ / Ctrl+T) and extension root are handled by their own rules.
+  assert.equal(tree.isExternalLinkTab({
+    createdPendingUrl: 'chrome://newtab/',
+    active: true,
+    index: 3,
+    stripLength: 4,
+    hasOpener: true,
+    isNewTab: true,
+  }), false);
+  assert.equal(tree.isExternalLinkTab({
+    createdPendingUrl: 'chrome-extension://id/options.html',
+    active: true,
+    index: 3,
+    stripLength: 4,
+    hasOpener: true,
+    isExtensionRoot: true,
+  }), false);
+});
+
+test('decideNewTabPlacement handles external links and keeps in-page links nested', () => {
+  // Default (externalLinkIsChild=false): external link goes to root at the end of the strip.
+  const stateDefault = build([1, 2, 3, 4], { 2: 1 });
+  const defaultPlace = tree.decideNewTabPlacement({
+    hasOpener: true,
+    openerId: 1,
+    externalLink: true,
+    externalLinkIsChild: false,
+  });
+  assert.deepEqual(defaultPlace, { parentId: null, appendAsLastRoot: true });
+  tree.attachAsLastChild(stateDefault, 4, defaultPlace.parentId);
+  assert.equal(tree.parentOf(stateDefault, 4), null);
+  assert.deepEqual(tree.preorder(stateDefault), [1, 2, 3, 4]);
+
+  // Enabled (externalLinkIsChild=true): external link nests as last child of the active opener.
+  const stateChild = build([1, 2, 3, 4], { 2: 1 });
+  const childPlace = tree.decideNewTabPlacement({
+    hasOpener: true,
+    openerId: 1,
+    externalLink: true,
+    externalLinkIsChild: true,
+  });
+  assert.deepEqual(childPlace, { parentId: 1, appendAsLastRoot: false });
+  tree.attachAsLastChild(stateChild, 4, childPlace.parentId);
+  assert.equal(tree.parentOf(stateChild, 4), 1);
+  assert.deepEqual(tree.preorder(stateChild), [1, 2, 4, 3]);
+
+  // In-page new tab (target="_blank", window.open, middle-click) stays a child regardless of flag.
+  for (const externalLinkIsChild of [false, true]) {
+    assert.deepEqual(tree.decideNewTabPlacement({
+      hasOpener: true,
+      openerId: 2,
+      externalLink: false,
+      externalLinkIsChild,
+    }), { parentId: 2, appendAsLastRoot: false });
+  }
+});

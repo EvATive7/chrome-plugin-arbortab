@@ -28,6 +28,8 @@
   "behaviour": { "message": "行為" },
   "plusOpensChild": { "message": "加號按鈕新增子分頁" },
   "plusOpensChildHint": { "message": "讓加號按鈕開啟的分頁成為目前使用中分頁的子分頁" },
+  "externalLinkOpensChild": { "message": "外部連結作為目前分頁的子項" },
+  "externalLinkOpensChildHint": { "message": "讓從其他應用程式開啟的連結成為目前使用中分頁的子分頁（關閉：作為根分頁放在末尾）" },
   "askClosingTree": { "message": "關閉分頁樹前詢問" },
   "askClosingTreeHint": { "message": "關閉分頁會同時關閉至少這麼多個後代時詢問（0 = 永不詢問）" },
   "previewProjectNotes": { "message": "專案筆記" },

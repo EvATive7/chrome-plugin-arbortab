@@ -28,6 +28,8 @@
   "behaviour": { "message": "動作" },
   "plusOpensChild": { "message": "プラスボタンで子タブを作成" },
   "plusOpensChildHint": { "message": "プラスボタンで開いたタブを現在のアクティブタブの子にします" },
+  "externalLinkOpensChild": { "message": "外部リンクを現在のタブの子として開く" },
+  "externalLinkOpensChildHint": { "message": "他のアプリから開いたリンクを現在のアクティブタブの子にします（オフ：ルートとして末尾に追加）" },
   "askClosingTree": { "message": "ツリーを閉じる前に確認する" },
   "askClosingTreeHint": { "message": "同時に閉じる子孫がこの数以上なら確認します（0 = 確認しない）" },
   "previewProjectNotes": { "message": "プロジェクトノート" },

@@ -14,6 +14,7 @@ const DEFAULT_CONFIG = {
   indent: 14,
   confirmThreshold: 0, // close descendants without asking (0 = never ask)
   newTabButtonIsChild: false,
+  externalLinkIsChild: false,
   showCount: true,
   showGuides: true,
   animations: true,
@@ -257,16 +258,38 @@ async function onCreated(createdTab) {
     return;
   }
   const state = stateFor(tab.windowId);
-  const siblings = await chrome.tabs.query({ windowId: tab.windowId });
+  const siblings = (await chrome.tabs.query({ windowId: tab.windowId }))
+    .sort((a, b) => a.index - b.index);
   tree.reconcile(state, siblings.map((candidate) => candidate.id));
   const opener = tab.openerTabId != null
     ? siblings.find((candidate) => candidate.id === tab.openerTabId)
     : null;
-  const nestUnderOpener = opener && isTreeTab(tab) && isTreeTab(opener)
-    && !isExtensionRootTab(tab)
-    && (config.newTabButtonIsChild || !isNewTabPage(tab));
-  if (nestUnderOpener) {
-    tree.attachAsLastChild(state, tab.id, opener.id);
+  const isNewTab = isNewTabPage(tab);
+  const isExtensionRoot = isExtensionRootTab(tab);
+  const externalLink = tree.isExternalLinkTab({
+    createdPendingUrl: createdTab.pendingUrl || '',
+    active: Boolean(tab.active),
+    index: tab.index,
+    stripLength: siblings.length,
+    hasOpener: Boolean(opener),
+    isNewTab,
+    isExtensionRoot,
+  });
+  const placement = tree.decideNewTabPlacement({
+    hasOpener: Boolean(opener),
+    openerId: opener?.id ?? null,
+    tabIsTree: isTreeTab(tab),
+    openerIsTree: isTreeTab(opener),
+    isExtensionRoot,
+    isNewTab,
+    externalLink,
+    newTabButtonIsChild: config.newTabButtonIsChild,
+    externalLinkIsChild: config.externalLinkIsChild,
+  });
+  if (placement.parentId != null) {
+    tree.attachAsLastChild(state, tab.id, placement.parentId);
+  } else if (placement.appendAsLastRoot) {
+    tree.attachAsLastChild(state, tab.id, null);
   }
   // A new root may have been inserted in the middle of a subtree (Chrome places tabs next to
   // their opener): the tree order wins either way.

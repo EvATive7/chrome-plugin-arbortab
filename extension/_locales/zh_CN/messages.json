@@ -28,6 +28,8 @@
   "behaviour": { "message": "行为" },
   "plusOpensChild": { "message": "加号按钮新建子标签页" },
   "plusOpensChildHint": { "message": "令加号按钮打开的标签页为当前激活标签页的子标签页" },
+  "externalLinkOpensChild": { "message": "外部链接作为当前标签的子项" },
+  "externalLinkOpensChildHint": { "message": "令从其他应用打开的链接成为当前激活标签页的子标签页（关闭：作为根标签页放在末尾）" },
   "askClosingTree": { "message": "关闭标签树前询问" },
   "askClosingTreeHint": { "message": "关闭标签页会同时关闭至少这么多个后代时询问（0 = 从不询问）" },
   "previewProjectNotes": { "message": "项目笔记" },

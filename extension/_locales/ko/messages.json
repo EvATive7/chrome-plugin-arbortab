@@ -28,6 +28,8 @@
   "behaviour": { "message": "동작" },
   "plusOpensChild": { "message": "더하기 버튼으로 자식 탭 만들기" },
   "plusOpensChildHint": { "message": "더하기 버튼으로 연 탭을 현재 활성 탭의 자식 탭으로 만듭니다" },
+  "externalLinkOpensChild": { "message": "외부 링크를 현재 탭의 하위 탭으로 열기" },
+  "externalLinkOpensChildHint": { "message": "다른 앱에서 연 링크를 현재 활성 탭의 자식 탭으로 만듭니다(끔: 루트 탭으로 끝에 추가)" },
   "askClosingTree": { "message": "트리를 닫기 전에 확인" },
   "askClosingTreeHint": { "message": "함께 닫히는 하위 탭이 이 수 이상이면 확인합니다(0 = 확인 안 함)" },
   "previewProjectNotes": { "message": "프로젝트 메모" },
