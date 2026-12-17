@@ -512,9 +512,12 @@ def main() -> int:
         for output_name, (type_name, field_name) in spec["fields"].items():
             progress.item = output_name
             layout = layout_of(type_name, announce=True)
-            if field_name not in layout[1]:
-                raise ValueError(f"field not found: {type_name}.{field_name}")
-            fields[output_name] = f"0x{layout[1][field_name]:x}"
+            # A list names the same member under several Chrome versions; the first present wins.
+            candidates = field_name if isinstance(field_name, list) else [field_name]
+            found = next((c for c in candidates if c in layout[1]), None)
+            if found is None:
+                raise ValueError(f"field not found: {type_name}.{' / '.join(candidates)}")
+            fields[output_name] = f"0x{layout[1][found]:x}"
             progress.entry(output_name, fields[output_name])
 
     vtables: dict[str, list[str]] = {}

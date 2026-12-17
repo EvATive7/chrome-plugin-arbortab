@@ -166,7 +166,7 @@ fields:
   TabCollectionAnimatingLayoutManager.starting_layout_: [TabCollectionAnimatingLayoutManager, starting_layout_]
   TabCollectionAnimatingLayoutManager.current_layout_: [TabCollectionAnimatingLayoutManager, current_layout_]
   ui::LayerOwner.layer_: [ui::LayerOwner, layer_]
-  cc::CorePaintFlags.color_: [cc::CorePaintFlags, color_]
+  cc::CorePaintFlags.color_: [cc::CorePaintFlags, [color_, paint_color_]]  # renamed in 160; PaintColor starts with the SkColor4f
   cc::CorePaintFlags.width_: [cc::CorePaintFlags, width_]
   cc::CorePaintFlags.bitfields_: [cc::CorePaintFlags, bitfields_]
   ui::Event.flags_: [ui::Event, flags_]
