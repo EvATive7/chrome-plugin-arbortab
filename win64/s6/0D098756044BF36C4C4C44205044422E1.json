@@ -1,0 +1,306 @@
+{
+  "schema": 6,
+  "chromeVersion": "160.0.8195.44",
+  "pdbName": "chrome.dll.pdb",
+  "pdbKey": "0D098756044BF36C4C4C44205044422E1",
+  "generatedAt": "2026-12-17T19:13:17Z",
+  "functions": {
+    "TabView::OnMousePressed": {
+      "rva": "0x0a741f70",
+      "prologue": "41 57 41 56 56 57 53 48 81 ec 70 02 00 00 48 8b"
+    },
+    "TabView::OnMouseDragged": {
+      "rva": "0x0a742680",
+      "prologue": "48 8b 81 18 04 00 00 48 85 c0 74 20 48 8b 80 10"
+    },
+    "TabView::OnMouseReleased": {
+      "rva": "0x0a742370",
+      "prologue": "41 57 41 56 41 54 56 57 53 48 83 ec 48 48 8b 05"
+    },
+    "views::internal::RootView::OnMouseCaptureLost": {
+      "rva": "0x0b5d7370",
+      "prologue": "41 57 41 56 56 57 55 53 48 81 ec 98 01 00 00 48"
+    },
+    "TabView::OnPaint": {
+      "rva": "0x03201a00",
+      "prologue": "56 57 48 83 ec 28 48 89 d6 48 89 cf 83 b9 20 04"
+    },
+    "TabView::PaintChildren": {
+      "rva": "0x03201810",
+      "prologue": "41 57 41 56 41 54 56 57 53 48 83 ec 68 48 89 d6"
+    },
+    "TabView::GetTabInterface": {
+      "rva": "0x0a741630",
+      "prologue": "56 57 48 83 ec 48 48 8b 05 03 ea 28 08 48 31 e0"
+    },
+    "sessions::SessionTabHelper::IdForTab": {
+      "rva": "0x032ef820",
+      "prologue": "56 57 48 83 ec 28 48 89 ce bf ff ff ff ff 48 85"
+    },
+    "tabs::TabModel::GetContents": {
+      "rva": "0x05763f00",
+      "prologue": "48 8b 41 40 c3 cc cc cc cc cc cc cc cc cc cc cc"
+    },
+    "views::View::InvalidateLayout": {
+      "rva": "0x04a37540",
+      "prologue": "41 57 41 56 41 55 41 54 56 57 55 53 48 81 ec 88"
+    },
+    "views::LayoutManagerBase::Layout": {
+      "rva": "0x00756480",
+      "prologue": "41 56 56 57 55 53 48 81 ec 90 00 00 00 48 89 ce"
+    },
+    "views::LayoutManagerBase::InvalidateLayout": {
+      "rva": "0x044023c0",
+      "prologue": "56 57 55 53 48 83 ec 28 80 b9 98 00 00 00 00 75"
+    },
+    "views::Label::GetDefaultFontList": {
+      "rva": "0x0b645f40",
+      "prologue": "48 83 ec 28 48 8b 0d 3d 8b 50 07 48 8b 01 48 8b"
+    },
+    "views::View::SchedulePaint": {
+      "rva": "0x0580d290",
+      "prologue": "56 48 83 ec 40 48 89 ce 48 8b 05 a1 2d 1c 0d 48"
+    },
+    "views::View::GetBoundsInScreen": {
+      "rva": "0x00a007f0",
+      "prologue": "56 57 53 48 83 ec 30 48 89 d6 48 89 cf 48 8b 05"
+    },
+    "views::HWNDForView": {
+      "rva": "0x0379d3c0",
+      "prologue": "56 48 83 ec 20 48 89 ce 48 8b 01 48 8b 40 58 ff"
+    },
+    "views::View::OnPaint": {
+      "rva": "0x007e82f0",
+      "prologue": "56 57 53 48 83 ec 70 48 89 d6 48 89 cf 48 8b 05"
+    },
+    "TabIcon::OnPaint": {
+      "rva": "0x01932b70",
+      "prologue": "41 57 41 56 41 54 56 57 53 48 83 ec 68 48 89 d6"
+    },
+    "views::View::GetColorProvider": {
+      "rva": "0x050301c0",
+      "prologue": "56 57 48 83 ec 78 48 8b 05 73 fe 99 0d 48 31 e0"
+    },
+    "ui::ColorProvider::GetColor": {
+      "rva": "0x0509f610",
+      "prologue": "56 57 48 83 ec 48 48 89 ce 48 8b 05 20 0a 93 0d"
+    },
+    "cc::PaintFlags::PaintFlags": {
+      "rva": "0x05ef4670",
+      "prologue": "48 89 c8 0f 10 05 56 8e fa 0a 0f 11 01 48 c7 41"
+    },
+    "gfx::Canvas::DrawRoundRect": {
+      "rva": "0x0b911d30",
+      "prologue": "48 83 ec 48 48 8b 05 05 e3 0b 07 48 31 e0 48 89"
+    },
+    "gfx::Canvas::DrawLine": {
+      "rva": "0x0b911930",
+      "prologue": "48 83 ec 38 48 8b 89 c8 00 00 00 f3 41 0f 10 18"
+    },
+    "gfx::Canvas::SaveLayerAlpha": {
+      "rva": "0x037adff0",
+      "prologue": "0f b6 c2 f3 0f 2a c8 48 8b 89 c8 00 00 00 f3 0f"
+    },
+    "TabView::Layout": {
+      "rva": "0x01f887f0",
+      "prologue": "56 48 83 ec 30 48 8b 05 44 78 a4 10 48 31 e0 48"
+    },
+    "views::View::SetBoundsRect": {
+      "rva": "0x0429c680",
+      "prologue": "41 57 41 56 41 55 41 54 56 57 55 53 48 81 ec c8"
+    },
+    "gfx::Canvas::Save": {
+      "rva": "0x037adfd0",
+      "prologue": "48 8b 89 c8 00 00 00 48 8b 01 48 8b 40 20 48 ff"
+    },
+    "gfx::Canvas::Restore": {
+      "rva": "0x03784030",
+      "prologue": "48 8b 89 c8 00 00 00 48 8b 01 48 8b 40 50 48 ff"
+    },
+    "gfx::Canvas::DrawStringRectWithFlags": {
+      "rva": "0x0b910d70",
+      "prologue": "41 57 41 56 41 55 41 54 56 57 55 53 48 81 ec e8"
+    },
+    "gfx::GetStringWidth": {
+      "rva": "0x01a22d50",
+      "prologue": "48 83 ec 38 48 8b 05 e5 d2 fa 10 48 31 e0 48 89"
+    },
+    "gfx::FontList::GetBaseline": {
+      "rva": "0x032a1ba0",
+      "prologue": "48 8b 09 e9 08 9e a3 fd cc cc cc cc cc cc cc cc"
+    },
+    "gfx::FontList::GetCapHeight": {
+      "rva": "0x032a1bb0",
+      "prologue": "48 83 ec 28 48 8b 09 e8 14 f5 2d 01 48 83 78 08"
+    },
+    "views::View::SetPaintToLayer": {
+      "rva": "0x01032d90",
+      "prologue": "41 57 41 56 56 57 53 48 83 ec 50 89 d7 48 89 ce"
+    },
+    "views::View::DestroyLayer": {
+      "rva": "0x02d206e0",
+      "prologue": "c6 81 54 02 00 00 00 80 b9 55 02 00 00 00 75 23"
+    },
+    "ui::Layer::SetOpacity": {
+      "rva": "0x012f48c0",
+      "prologue": "56 48 83 ec 30 48 89 c8 48 8b 89 68 01 00 00 48"
+    },
+    "gfx::FontList::GetHeight": {
+      "rva": "0x05bc22a0",
+      "prologue": "41 56 56 57 55 53 48 83 ec 30 48 8b 09 8b 41 38"
+    },
+    "gfx::FontList::DeriveWithSizeDelta": {
+      "rva": "0x032a1a70",
+      "prologue": "56 57 53 48 83 ec 30 45 89 c2 48 89 d6 48 89 c8"
+    },
+    "gfx::Canvas::FillRect": {
+      "rva": "0x0138f660",
+      "prologue": "41 b9 03 00 00 00 e9 05 00 00 00 cc cc cc cc cc"
+    },
+    "gfx::Canvas::DrawStringRect": {
+      "rva": "0x0b9122e0",
+      "prologue": "41 57 41 56 56 57 53 48 83 ec 50 44 89 ce 4c 89"
+    },
+    "UnpinnedTabContainerViewVerticalLayout::CalculateProposedLayout(focused_group)": {
+      "rva": "0x0a745ed0",
+      "prologue": "41 57 41 56 41 55 41 54 56 57 55 53 48 81 ec 08"
+    },
+    "TabDragHandler::InitializeDrag": {
+      "rva": "0x0a72d520",
+      "prologue": "41 57 41 56 41 54 56 57 55 53 48 81 ec 30 01 00"
+    }
+  },
+  "hooks": {
+    "TabView::OnMousePressed": {
+      "rva": "0x0a741f70"
+    },
+    "TabView::OnMouseDragged": {
+      "rva": "0x0a742680"
+    },
+    "TabView::OnMouseReleased": {
+      "rva": "0x0a742370"
+    },
+    "views::internal::RootView::OnMouseCaptureLost": {
+      "rva": "0x0b5d7370"
+    },
+    "TabView::OnPaint": {
+      "rva": "0x03201a00"
+    },
+    "TabView::PaintChildren": {
+      "rva": "0x03201810"
+    },
+    "views::View::OnPaint": {
+      "rva": "0x007e82f0"
+    },
+    "TabIcon::OnPaint": {
+      "rva": "0x01932b70"
+    },
+    "TabView::Layout": {
+      "rva": "0x01f887f0"
+    },
+    "UnpinnedTabContainerViewVerticalLayout::CalculateProposedLayout(focused_group)": {
+      "rva": "0x0a745ed0"
+    },
+    "TabDragHandler::InitializeDrag": {
+      "rva": "0x0a72d520"
+    }
+  },
+  "vtables": {
+    "TabView": [
+      "0x1084ef70",
+      "0x1084ef90",
+      "0x1084efb0",
+      "0x1084efd0",
+      "0x1084f010",
+      "0x1084f060",
+      "0x1084f078",
+      "0x1084f090",
+      "0x1084f0b0",
+      "0x1084f0c0",
+      "0x10ad96f0",
+      "0x10afebd0",
+      "0x10b94a10"
+    ],
+    "tabs::TabModel": [
+      "0x108c7b10",
+      "0x10af76f0"
+    ],
+    "TabCollectionAnimatingLayoutManager": [
+      "0x1084dcb0",
+      "0x1084dd70"
+    ]
+  },
+  "vtableSlots": {
+    "tabs::TabModel::GetContents": 3
+  },
+  "fields": {
+    "TabView.title_": "0x430",
+    "TabView.icon_": "0x438",
+    "TabView.close_button_": "0x448",
+    "TabView.active_": "0x618",
+    "TabView.selected_": "0x619",
+    "TabView.hovered_": "0x61a",
+    "TabView.collapsed_": "0x61c",
+    "TabView.pinned_": "0x61d",
+    "views::View.parent_": "0x198",
+    "views::View.layout_manager_": "0x208",
+    "TabCollectionAnimatingLayoutManager.animate_host_size_": "0x7d0",
+    "TabCollectionAnimatingLayoutManager.starting_layout_": "0x2a0",
+    "TabCollectionAnimatingLayoutManager.current_layout_": "0x5c0",
+    "ui::LayerOwner.layer_": "0x10",
+    "cc::CorePaintFlags.color_": "0x0",
+    "cc::CorePaintFlags.width_": "0x20",
+    "cc::CorePaintFlags.bitfields_": "0x24",
+    "ui::Event.flags_": "0x50",
+    "ui::LocatedEvent.location_": "0xb0",
+    "views::LayoutManagerBase.host_view_": "0x38",
+    "views::View.bounds_": "0x1c8",
+    "views::View.children_": "0x1a0",
+    "views::View.visible_": "0x1d8",
+    "views::ProposedLayout.host_size": "0x0",
+    "views::ProposedLayout.child_layouts": "0x8",
+    "views::ChildLayout.child_view": "0x0",
+    "views::ChildLayout.visible": "0x8",
+    "views::ChildLayout.bounds": "0xc",
+    "views::ChildLayout.available_size": "0x1c"
+  },
+  "constants": {
+    "ui::kColorSysPrimary": 98,
+    "ui::kColorSysOnSurface": 114,
+    "ui::kColorSysOnSurfaceSubtle": 137,
+    "ui::kColorSysTonalContainer": 140
+  },
+  "bitfields": {
+    "cc::PaintFlags.antialias_": {
+      "bit": 0,
+      "width": 1
+    },
+    "cc::PaintFlags.cap_type_": {
+      "bit": 2,
+      "width": 2
+    },
+    "cc::PaintFlags.style_": {
+      "bit": 6,
+      "width": 2
+    }
+  },
+  "bases": {
+    "views::View>ui::LayerOwner": "0x10"
+  },
+  "sizes": {
+    "views::LayoutManagerBase": "0x270",
+    "ui::Event": "0xb0",
+    "ui::LocatedEvent": "0xc0",
+    "views::ProposedLayout": "0x190",
+    "views::ChildLayout": "0x30",
+    "gfx::FontList": "0x8",
+    "TabView": "0x690",
+    "views::View": "0x320",
+    "TabCollectionAnimatingLayoutManager": "0x7d8",
+    "ui::LayerOwner": "0x58",
+    "cc::CorePaintFlags": "0x28"
+  },
+  "checks": {
+    "ChildLayoutList": "absl::InlinedVector<views::ChildLayout,8>"
+  }
+}
