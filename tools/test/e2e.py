@@ -3,7 +3,7 @@ tools/dev/dev.py first).
 
     uv run --with websocket-client python tools/test/e2e.py tree       # open / collapse / close
     uv run --with websocket-client python tools/test/e2e.py drop       # drop protocol
-    uv run --with websocket-client python tools/test/e2e.py drag-out      # cross-window protocol
+    uv run --with websocket-client python tools/test/e2e.py cross-window-drop # subtree transfer between ArborTab windows
     uv run --with websocket-client python tools/test/e2e.py boundary-snap # grouped block snapping
     uv run --with websocket-client python tools/test/e2e.py tree-visual
 
@@ -273,6 +273,63 @@ def drop_scenario() -> int:
     return 0 if ok else 1
 
 
+def cross_window_drop_scenario() -> int:
+    """Exercises subtree transfer to nest/before/after targets through the extension hook."""
+    browser, worker = connect()
+    target = call_worker(
+        worker, "chrome.windows.create({url:'https://example.com/', focused:false})"
+        ".then(w => w.id)", browser)
+    anchor = call_worker(
+        worker,
+        f"chrome.tabs.create({{windowId:{target}, url:'https://example.org/', active:false}})"
+        ".then(t => t.id)", browser)
+    sibling = call_worker(
+        worker,
+        f"chrome.tabs.create({{windowId:{target}, openerTabId:{anchor}, "
+        "url:'https://www.iana.org/help/example-domains', active:false}}).then(t => t.id)",
+        browser)
+    time.sleep(2.0)
+
+    ok = True
+    for zone in ('nest', 'before', 'after'):
+        source_window = call_worker(
+            worker, "chrome.windows.create({url:'https://example.net/', focused:false})"
+            ".then(w => w.id)", browser)
+        source_root = call_worker(
+            worker,
+            f"chrome.tabs.query({{windowId:{source_window}}}).then(ts => ts[0].id)", browser)
+        source_child = call_worker(
+            worker,
+            f"chrome.tabs.create({{windowId:{source_window}, openerTabId:{source_root}, "
+            "url:'https://example.edu/', active:false}}).then(t => t.id)", browser)
+        time.sleep(1.5)
+        call_worker(worker, f"arbortab.__testDrop({anchor}, '{zone}', {source_root})", browser)
+        time.sleep(2.0)
+        state = extension_state(worker, browser)['windows']
+        destination = state.get(str(target), {})
+        order = [int(tab) for tab in destination.get('order', [])]
+        parents = {int(tab): int(owner) for tab, owner in destination.get('parents', [])}
+        ok &= report(f"cross-window {zone} transferred the full subtree",
+                     source_root in order and source_child in order
+                     and parents.get(source_child) == source_root,
+                     f"order={order} parents={parents}")
+        if zone == 'nest':
+            ok &= report("cross-window nest attaches the transferred root",
+                          parents.get(source_root) == anchor)
+        else:
+            ok &= report(f"cross-window {zone} keeps the transferred root top-level",
+                         source_root not in parents)
+            expected = (order.index(source_root) < order.index(anchor)
+                        if zone == 'before' else order.index(source_root) > order.index(sibling))
+            ok &= report(f"cross-window {zone} lands at the requested sibling position", expected,
+                         str(order))
+        ok &= report("empty source window state was removed",
+                     str(source_window) not in state, str(list(state)))
+
+    ok &= report("browser still healthy", bool(extension_state(worker, browser).get("connected")))
+    return 0 if ok else 1
+
+
 def drag_out_scenario() -> int:
     """Exercises dragOut downstream of native hit-testing; this is not a real mouse drag."""
     browser, worker = connect()
@@ -443,7 +500,7 @@ def tree_visual() -> int:
 SCENARIOS = {
     "tree": tree_scenario,
     "drop": drop_scenario,
-    "drag-out": drag_out_scenario,
+    "cross-window-drop": cross_window_drop_scenario,
     "boundary-snap": boundary_snap_scenario,
     "tree-visual": tree_visual,
 }

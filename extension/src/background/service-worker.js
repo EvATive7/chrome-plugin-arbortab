@@ -922,28 +922,78 @@ async function dropOnto(targetTabId, zone = 'nest', draggedTabId = null) {
     return;
   }
   const dragged = await draggedTab(draggedTabId);
-  if (!dragged || dragged.id === targetTabId || dragged.windowId !== target.windowId) {
+  if (!dragged || dragged.id === targetTabId) {
     return;
   }
   if (!isTreeTab(dragged) || !isTreeTab(target)) {
     return; // pinned, grouped and split tabs stay outside the tree
   }
-  const state = stateFor(target.windowId);
-  if (tree.subtreeIds(state, dragged.id).includes(targetTabId)) {
-    return; // dropping a parent onto its own descendant would create a cycle
+  const sourceWindowId = dragged.windowId;
+  const targetWindowId = target.windowId;
+  const source = windows.get(sourceWindowId);
+  const targetState = stateFor(targetWindowId);
+  if (!source || tree.subtreeIds(source, dragged.id).includes(targetTabId)) {
+    return; // dropping a parent onto itself or a descendant is treated as blank space
   }
-  // Every case moves the dragged tab with its whole subtree; descendants keep their parents.
-  if (zone === 'end') {
-    // Below the last tab: the last top-level tab.
-    tree.attachAsLastChild(state, dragged.id, null);
-  } else if (zone === 'before' || zone === 'after') {
-    // Edge drop: a sibling reorder next to the target, under the target's parent.
-    tree.insertSibling(state, dragged.id, targetTabId, zone);
+  if (!['nest', 'before', 'after'].includes(zone)) {
+    zone = 'nest';
+  }
+
+  const subtree = tree.subtreeIds(source, dragged.id);
+  if (!subtree.length) {
+    return;
+  }
+  if (sourceWindowId !== targetWindowId) {
+    const transfer = {
+      sourceWindowId,
+      targetWindowId,
+      tabIds: new Set(subtree),
+    };
+    dragOutTransfer = transfer;
+    try {
+      // Keep the whole physical subtree contiguous while Chrome attaches it to the destination.
+      await chrome.tabs.move(subtree, { windowId: targetWindowId, index: -1 });
+      const moved = tree.detachSubtree(source, dragged.id);
+      tree.attachSubtreeAsRoot(targetState, dragged.id, moved.nodes);
+      if (zone === 'before' || zone === 'after') {
+        tree.insertSibling(targetState, dragged.id, targetTabId, zone);
+      } else {
+        tree.attachAsLastChild(targetState, dragged.id, targetTabId);
+      }
+      const sourceTabs = await chrome.tabs.query({ windowId: sourceWindowId }).catch(() => []);
+      if (sourceTabs.length) {
+        await syncWindow(sourceWindowId);
+        await applyOrder(sourceWindowId);
+      } else {
+        windows.delete(sourceWindowId);
+      }
+      await applyOrder(targetWindowId);
+      bumpState();
+      await saveSession();
+      record('crossWindowDrop', { tabId: dragged.id, targetTabId, tabs: subtree.length, zone });
+    } catch (error) {
+      await syncWindow(sourceWindowId).catch(() => windows.delete(sourceWindowId));
+      await syncWindow(targetWindowId).catch(() => windows.delete(targetWindowId));
+      bumpState();
+      await saveSession();
+      throw error;
+    } finally {
+      const completed = dragOutTransfer;
+      setTimeout(() => {
+        if (dragOutTransfer === completed) {
+          dragOutTransfer = null;
+        }
+      }, 5000);
+    }
+    return;
+  }
+
+  if (zone === 'before' || zone === 'after') {
+    tree.insertSibling(targetState, dragged.id, targetTabId, zone);
   } else {
-    // Drop onto the tab: become the target's last child.
-    tree.attachAsLastChild(state, dragged.id, targetTabId);
+    tree.attachAsLastChild(targetState, dragged.id, targetTabId);
   }
-  await applyOrder(target.windowId);
+  await applyOrder(targetWindowId);
   bumpState();
   await saveSession();
 }

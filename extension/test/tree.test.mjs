@@ -136,14 +136,25 @@ test('promoteOut on a leaf only detaches it', () => {
   assert.deepEqual(tree.preorder(state), [1, 2, 3]);
 });
 
-test('detached subtrees can move to another window', () => {
-  const source = build([1, 2, 3], { 2: 1, 3: 2 });
-  const target = tree.createWindowState([9]);
-  const moved = tree.detachSubtree(source, 1);
-  tree.attachSubtreeAsRoot(target, 1, moved.nodes);
-  assert.deepEqual(tree.preorder(source), []);
-  assert.deepEqual(tree.preorder(target), [9, 1, 2, 3]);
-  assert.equal(tree.parentOf(target, 3), 2);
+test('detached subtrees can move between windows without flattening descendants', () => {
+  for (const zone of ['nest', 'before', 'after']) {
+    const source = build([1, 2, 3], { 2: 1, 3: 2 });
+    const target = build([9, 10], { 10: 9 });
+    const moved = tree.detachSubtree(source, 1);
+    tree.attachSubtreeAsRoot(target, 1, moved.nodes);
+    if (zone === 'nest') {
+      tree.attachAsLastChild(target, 1, 9);
+    } else {
+      tree.insertSibling(target, 1, 9, zone);
+    }
+    assert.deepEqual(tree.preorder(source), []);
+    assert.equal(tree.parentOf(target, 3), 2);
+    assert.equal(tree.parentOf(target, 2), 1);
+    assert.equal(tree.parentOf(target, 1), zone === 'nest' ? 9 : null);
+    assert.equal(tree.attachAsLastChild(target, 1, 3), false,
+      'a node cannot be moved into its own descendant');
+    assert.deepEqual(tree.subtreeIds(target, 1), [1, 2, 3]);
+  }
 });
 
 test('boundary snap moves a short subtree prefix after a foreign block', () => {
