@@ -60,7 +60,6 @@ struct PaintApi {
   SaveLayerAlphaFn save_layer_alpha = nullptr;
   RestoreFn restore = nullptr;
 
-  uint32_t flags_size = 0;
   uint32_t off_color = 0;
   uint32_t off_width = 0;
   uint32_t off_bits = 0;
@@ -180,13 +179,13 @@ bool InitPaint(HMODULE chrome_dll, const Offsets& offsets) {
     out = found->second;
     return true;
   };
-  const auto size = offsets.sizes.find("cc::PaintFlags");
-  api.flags_size = size == offsets.sizes.end() ? 0 : size->second;
-  api.shapes = api.flags_ctor && api.draw_round_rect && api.draw_line && api.flags_size &&
-               api.flags_size <= kMaxPaintFlagsSize &&
-               field("cc::CorePaintFlags.color_", api.off_color) &&
-               field("cc::CorePaintFlags.width_", api.off_width) &&
-               field("cc::CorePaintFlags.bitfields_", api.off_bits) &&
+  const auto fits = [](uint32_t offset, size_t size) {
+    return offset <= kMaxPaintFlagsSize && size <= kMaxPaintFlagsSize - offset;
+  };
+  api.shapes = api.flags_ctor && api.draw_round_rect && api.draw_line &&
+               field("cc::CorePaintFlags.color_", api.off_color) && fits(api.off_color, 16) &&
+               field("cc::CorePaintFlags.width_", api.off_width) && fits(api.off_width, 4) &&
+               field("cc::CorePaintFlags.bitfields_", api.off_bits) && fits(api.off_bits, 4) &&
                bits("cc::PaintFlags.antialias_", api.antialias) &&
                bits("cc::PaintFlags.cap_type_", api.cap) &&
                bits("cc::PaintFlags.style_", api.style);

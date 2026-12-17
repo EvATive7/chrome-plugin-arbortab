@@ -89,13 +89,15 @@ uv run --with cryptography python tools/ci/offsets_sign.py revoke <root> <文件
   - 只**新增**旧端可忽略的字段或消息：不升号。
   - 只有原生模块确定不再支持某个旧协议时，才提高 `kProtocolMin`。
   - 扩展握手时检查 `PROTOCOL ∈ [protocolMin, protocolMax]`；不在范围内就停止向 DLL 发送任何业务消息，设置页提示更新哪一边。
-- **偏移量 schema**：当前为 **5**；`resolver/spec.yaml` 的 `schema` 与 `native/src/core/offsets.h` 的 `kOffsetsSchema` 必须相等。规则见下一节。
+- **偏移量 schema**：当前为 **6**；`resolver/spec.yaml` 的 `schema` 与 `native/src/core/offsets.h` 的 `kOffsetsSchema` 必须相等。规则见下一节。
 - **更新提醒**（只提醒，不参与兼容判断）：DLL 的 `nativeVersion` 低于扩展版本时（`native-link.js` 的 `nativeOutdated()`），设置页显示“有可用更新”和安装命令，功能照常工作。只比较这一个方向：扩展比 DLL 旧时用户无法自己推进商店更新，提醒没有意义。代价是只改扩展的发版也会提醒用户重装 DLL；这是有意的取舍，换来不用维护“哪个版本改了 DLL”。安全模式、偏移量异常等状态的提示优先，此时只额外显示安装命令。扩展收到较旧 DLL 的握手后，会按“扩展版本 + DLL 版本”组合去重并只自动打开一次设置页；这里不用 `notifications`，以免新增带警告的权限导致自动更新后的扩展被 Chrome 停用。
 
 ## 偏移量
 
 - **生成**：`offsets.yml` 每 6 小时运行：`plan` 用 `query-chrome.py` 找出 Omaha 当前分发、但当前 schema 下还没有偏移量的全部 stable 构建（最新两个大版本，每次最多 4 个），`resolve` 按版本逐个（串行）在 PDB 上线后运行 resolver 并发布到 `offsets` 分支，最后 `sign` 补签。
-  - **stable 同时有多个构建**：全新安装拿到最新版，升级的客户端按分批推送随机拿到其中一个（如 157 同时有 .79 与 .51/.52/.78）。只问“全新安装”会漏掉多数用户实际在用的版本，所以 `query-chrome.py` 会模拟多个已装版本反复做定时更新检查来采样，再用 chromiumdash 的发布列表按 `targetversionprefix` 补查。更新检查**不能带 `installsource="ondemandcheckforupdate"`**：手动检查会绕过分批推送，永远只返回最新版。分支布局（由 `tools/ci/offsets_index.py` 维护，它也负责把旧布局迁移过来）：
+  - **stable 同时有多个构建**：全新安装拿到最新版，升级的客户端按分批推送随机拿到其中一个（如 157 同时有 .79 与 .51/.52/.78）。只问“全新安装”会漏掉多数用户实际在用的版本，所以 `query-chrome.py` 会模拟多个已装版本反复做定时更新检查来采样，再用 chromiumdash 的发布列表按 `targetversionprefix` 补查。更新检查**不能带 `installsource="ondemandcheckforupdate"`**：手动检查会绕过分批推送，永远只返回最新版。
+  - **offsets issue 降噪**：同一 Chrome 版本发布 offsets 后，工作流自动关闭对应的 `Offsets failed...` / `PDB missing...` issue 并说明已发布；失败 issue 按错误签名去重，相同错误不重复评论，错误变化才更新。PDB missing issue 提示检查同主版本的后续构建，PDB 可能从未发布。
+  - Chrome 安装器外层 PE 在 7-Zip 解包时可能产生 benign checksum warning（7-Zip 返回码 1）；`extract-chrome.ps1` 继续解包，并通过后续 `chrome.dll` 定位、PDB key 与 offsets 校验确认实际载荷。仅返回码大于 1 才视为解包失败。
 
   ```
   index.json                       {"format": 2, "schemas": {"<schema>": {"<chrome 版本>": "<pdb key>"}}}
@@ -105,7 +107,7 @@ uv run --with cryptography python tools/ci/offsets_sign.py revoke <root> <文件
 - **签名**：分支上每个文件都有同名 `.sig`（ECDSA P-256 对文件原始字节签名，base64 的 r‖s），由 `tools/ci/offsets_sign.py` 生成；公钥编在 `native/src/core/offsets_key.h`，私钥只在仓库 secret `OFFSETS_SIGNING_KEY` 里（维护者另有离线备份）。offsets 工作流每次运行都会给尚未签名的文件补签。**DLL 拒绝没有签名或签名不对的下载**（报 `error`），`config.ini` 的 `offsetsMirror` 可加一个优先镜像（测试、自建），同样要验签。换密钥 = 发新版 DLL 并重签全部文件。
 - **撤回**：分支根目录的 `revoked.json`（同样签名）列出不得使用的文件的 SHA-256。按内容而不是按 key 撤回，所以修正后的表可以用同一个 key 重新发布。操作：手动运行 offsets 工作流并填 `revoke` 输入（文件的 sha256）。DLL 本地保存撤回表（`offsets\revoked.json`），启动时用已存的表检查缓存、后台每天最多刷新一次（新撤回下次启动生效）；下载前会先同步刷新。命中撤回的缓存会被删除并重新下载。
 - **运行时**：DLL 按 `(kOffsetsSchema, pdbKey)` 查缓存 `%LOCALAPPDATA%\ArborTab\offsets\s<schema>\<key>.json`。没有缓存就依次从 GitHub raw、jsDelivr 下载，验签、查撤回、校验通过后原子写入缓存；都失败则每 30 分钟重试。同一个 PDB key 的二进制事实永不改变，所以**缓存永久有效、不做定期刷新**，只有撤回表会刷新。
-- **加载校验**（`LoadOffsetsFromFile`）：`schema` 必须等于 `kOffsetsSchema`，`pdbKey` 必须等于当前 `chrome.dll` 的 key；不通过的缓存会被删除并重新下载。
+- **运行时绘制**：`cc::PaintFlags` 由原生侧在 0x80 字节对齐缓冲中构造；resolver 不再钉死其 `sizeof`。使用前按 offsets 表中的字段偏移逐一确认落在缓冲范围内，因此 Chrome 160 的 0x58 大小不会因旧的 0x48 假设而关闭绘制或越界。偏移表 schema 6 还为拖拽增加 View 屏幕 bounds、Widget 和 HWND 映射函数，旧 schema 文件不得被新 DLL 接受。
 - **什么时候必须升 schema**：DLL 开始依赖旧文件里没有的条目（新增 hook、字段、vtable 等），或文件格式变化。做法：
   1. `spec.yaml` 的 `schema` 与 `kOffsetsSchema` 同时 +1；
   2. 手动触发 offsets 工作流，为仍在使用的 Chrome 版本（当前 stable 及前两个）重新生成；新 schema 的文件到位之前，新 DLL 会显示“等待适配”；
@@ -167,7 +169,7 @@ DLL 在 `chrome.dll` 映射后**立即**启动两个传输，不等偏移量，�
 
 - Windows x64，VS 2022 Build Tools（MSVC，`vcvars64.bat`）、Windows SDK、cmake + Ninja、uv、node；崩溃分析要用 Windows SDK 的 Debugging Tools（cdb）。
 - **本机信息**（沙盒路径、本地 PDB 缓存、工具链的具体位置和版本）写在根目录的 `AGENTS.md.local`。它被 gitignore、不提交，`CLAUDE.md` 会一并引用；换机器时参照本节自建一份。
-- 当前对照版本：Chrome 稳定版 156.0.8078.80，PDB key `B2C7C3B72F30D3ED4C4C44205044422E1`。`offsets/win64/s2/B2C7C3B72F30D3ED4C4C44205044422E1.json` 是供旧 DLL 使用的历史样例；当前 schema 5 表需用 resolver 本地生成或从 offsets 分支取得。
+- 当前对照版本：Chrome 稳定版 156.0.8078.80，PDB key `B2C7C3B72F30D3ED4C4C44205044422E1`。`offsets/win64/s2/B2C7C3B72F30D3ED4C4C44205044422E1.json` 是供旧 DLL 使用的历史样例；当前 schema 6 表需用 resolver 本地生成或从 offsets 分支取得。
 
 ### Chromium 源码取用
 
@@ -295,5 +297,5 @@ git sparse-checkout set --no-cone <目录...>
 - 结构操作只有两种，都由扩展执行：改父（`attachAsLastChild`）、换兄弟位置（`insertSibling`，父节点不变）。
 - **不要**让 Chrome 自由重排后再从落点索引反推父节点——这是旧方案树错乱的来源。`tabs.onMoved` 只重算兄弟顺序（`adoptOrder`）、父关系不动，再用 `tabs.move` 把前序顺序收敛回来。
 - **收敛（`applyOrder`）**：每个窗口同时只跑一轮，期间的新请求合并成再跑一轮；树标签保持前序，单棵顶层子树内部必须连续，非树块可以留在不同顶层子树之间。扩展从不移动固定/成组/分屏标签。原生拖拽把非树块落进子树中间时，`planTopLevelBoundarySnaps` 纯函数比较块两侧属于该子树的标签数，只把较短侧的树标签跨过块（并列时块吸附到子树后）；`onMoved` 静默 300ms 后执行。Chrome 在原生拖拽尚未结束时会让 `tabs.move` 报 `Tabs cannot be edited right now`，对此最多退避重试 10 秒，其他拒绝仍立即停止。10 秒内超过 150 次移动说明有别的东西在反向移动，暂停该窗口 30 秒。
-- **被拖的是哪个标签**由 `TabView::OnMousePressed` 记录，随 `dragBegin` / `dropOnto` / `dragOut` 一起传递；不要用“当前激活标签”去猜。原生侧保留 Chrome 的按下选择逻辑，但在 `InitializeDrag` 处阻止树标签进入原生拖拽会话，越过系统拖拽阈值后的移动、落点与松开全部自行处理。
-- 拖拽期间临时折叠被拖的展开父标签，`dragEnd` 后恢复；`dropOnto` 拒绝把父节点放进自己的后代。指针在标签栏外松开时，`dragOut` 发送相对源浏览器窗口的 DIP 坐标，扩展用 `chrome.windows.create({tabId, left, top})` 创建窗口，再把其余后代按前序批量移入；坐标越界时夹取，带 bounds 创建仍失败则去掉 `left/top` 重试。attached/detached 事件在这段事务里不得提前同步和扁平化子树。
+- **拖拽落点**：只按松手时光标位置决定结果。源或目标 ArborTab 侧边栏上的树标签产生 nest/before/after；侧边栏空白（含按钮区和行间）回源标签原位并显示横线；不在任何 ArborTab 侧边栏内才执行 dragOut。`end` 落点已删除，末尾位置用最后一个标签的 after 区域。跨窗口命中通过 View::GetBoundsInScreen + View/Widget HWND 映射到对应布局快照，拖拽整棵子树后依目标树关系挂接。固定、成组、分屏标签继续走 Chrome 原生拖拽。
+- 拖拽期间临时折叠被拖的展开父标签，`dragEnd` 后恢复；`dropOnto` 拒绝把父节点放进自己的后代。指针不在任何 ArborTab 侧边栏内松手时，`dragOut` 发送光标所在窗口的 DIP 坐标，扩展创建窗口并一次迁移整棵子树；空白处松手不改动树。坐标越界时夹取，带 bounds 创建仍失败则去掉 `left/top` 重试。attached/detached 事件在迁移事务里不得提前同步或压平子树。

@@ -188,6 +188,23 @@ jobs:
           git push origin offsets
           if ($LASTEXITCODE -ne 0) { throw 'pushing the offsets branch failed' }
 
+      - name: Close resolved offset issues
+        if: steps.pdbfile.outputs.available == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: pwsh
+        run: |
+          $version = '${{ matrix.build.version }}'
+          $titles = @("Offsets failed for Chrome $version", "PDB missing for Chrome $version")
+          $issues = gh issue list --state open --json number,title | ConvertFrom-Json
+          foreach ($title in $titles) {
+            $issue = $issues | Where-Object { $_.title -ceq $title } | Select-Object -First 1
+            if ($issue) {
+              gh issue close $issue.number --comment "Offsets for Chrome $version have now been published."
+              if ($LASTEXITCODE -ne 0) { throw "closing issue #$($issue.number) failed" }
+            }
+          }
+
       - name: Report long-missing PDB
         if: steps.pdbfile.outputs.stale != ''
         env:
@@ -201,8 +218,10 @@ jobs:
           $body = "chrome.dll.pdb for key ``$key`` is still not on the symbol server ${{ steps.pdbfile.outputs.stale }} hours after the installer was published.`n`n" +
             "First check the key itself (``uv run --with pefile python -I tools/re/pdbinfo.py <chrome.dll>`` must equal what version.dll logs), then the URL:`n" +
             "https://chromium-browser-symsrv.commondatastorage.googleapis.com/chrome.dll.pdb/$key/chrome.dll.pdb`n`n" +
+            "The PDB may never have been published for this build. Compare later builds in the same Chrome major version: if those already have published offsets, their symbol availability can help distinguish a permanently missing PDB from a delayed upload.`n`n" +
             "Workflow: $env:GITHUB_SERVER_URL/$env:GITHUB_REPOSITORY/actions/runs/$env:GITHUB_RUN_ID"
           gh issue create --title $title --body $body
+          if ($LASTEXITCODE -ne 0) { throw 'creating the PDB-missing issue failed' }
 
       - name: Create issue on failure
         if: failure() && steps.pdbfile.outputs.available != 'false'
@@ -211,9 +230,33 @@ jobs:
         shell: pwsh
         run: |
           $title = "Offsets failed for Chrome ${{ matrix.build.version }}"
-          $body = "Workflow: $env:GITHUB_SERVER_URL/$env:GITHUB_REPOSITORY/actions/runs/$env:GITHUB_RUN_ID`n`nResolver or validation failed; inspect the workflow log for the missing symbol/type/check."
-          $existing = gh issue list --state open --search "in:title $title" --json number --jq '.[0].number'
-          if ($existing) { gh issue comment $existing --body $body } else { gh issue create --title $title --body $body }
+          $logs = gh run view $env:GITHUB_RUN_ID --log-failed
+          if ($LASTEXITCODE -ne 0) { $logs = @() }
+          $pattern = '(resolver failed in [^\r\n]+|PDB key mismatch: [^\r\n]+|Malformed PDB key: [^\r\n]+|Installer hash mismatch: [^\r\n]+|(?:First|Second) 7-Zip extraction failed \([^\r\n]+|chrome\.dll was not found[^\r\n]*)'
+          $matches = [regex]::Matches(($logs -join "`n"), $pattern)
+          if ($matches.Count) {
+            $signature = $matches[$matches.Count - 1].Value.Trim()
+          } else {
+            $failureLine = $logs | Select-String -Pattern '(?i)(error|failed|exception|missing|not found)' | Select-Object -Last 1
+            $signature = if ($failureLine) { $failureLine.Line.Trim() } else { 'resolver or validation failed (see workflow log)' }
+          }
+          $body = "Failure signature: ``$signature```n`nWorkflow: $env:GITHUB_SERVER_URL/$env:GITHUB_REPOSITORY/actions/runs/$env:GITHUB_RUN_ID`n`nResolver or validation failed; inspect the workflow log for details."
+          $issues = gh issue list --state open --json number,title | ConvertFrom-Json
+          $issue = $issues | Where-Object { $_.title -ceq $title } | Select-Object -First 1
+          if ($issue) {
+            $details = gh issue view $issue.number --json body,comments | ConvertFrom-Json
+            $previous = $details.body
+            if ($details.comments.Count) { $previous = $details.comments[-1].body }
+            if ($previous -match [regex]::Escape("Failure signature: ``$signature``")) {
+              Write-Host "same failure already reported in #$($issue.number); no comment added"
+            } else {
+              gh issue comment $issue.number --body $body
+              if ($LASTEXITCODE -ne 0) { throw "commenting on issue #$($issue.number) failed" }
+            }
+          } else {
+            gh issue create --title $title --body $body
+            if ($LASTEXITCODE -ne 0) { throw 'creating the offsets-failure issue failed' }
+          }
 
   sign:
     needs: [plan, resolve]
