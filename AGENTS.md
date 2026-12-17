@@ -107,7 +107,7 @@ uv run --with cryptography python tools/ci/offsets_sign.py revoke <root> <文件
 - **签名**：分支上每个文件都有同名 `.sig`（ECDSA P-256 对文件原始字节签名，base64 的 r‖s），由 `tools/ci/offsets_sign.py` 生成；公钥编在 `native/src/core/offsets_key.h`，私钥只在仓库 secret `OFFSETS_SIGNING_KEY` 里（维护者另有离线备份）。offsets 工作流每次运行都会给尚未签名的文件补签。**DLL 拒绝没有签名或签名不对的下载**（报 `error`），`config.ini` 的 `offsetsMirror` 可加一个优先镜像（测试、自建），同样要验签。换密钥 = 发新版 DLL 并重签全部文件。
 - **撤回**：分支根目录的 `revoked.json`（同样签名）列出不得使用的文件的 SHA-256。按内容而不是按 key 撤回，所以修正后的表可以用同一个 key 重新发布。操作：手动运行 offsets 工作流并填 `revoke` 输入（文件的 sha256）。DLL 本地保存撤回表（`offsets\revoked.json`），启动时用已存的表检查缓存、后台每天最多刷新一次（新撤回下次启动生效）；下载前会先同步刷新。命中撤回的缓存会被删除并重新下载。
 - **运行时**：DLL 按 `(kOffsetsSchema, pdbKey)` 查缓存 `%LOCALAPPDATA%\ArborTab\offsets\s<schema>\<key>.json`。没有缓存就依次从 GitHub raw、jsDelivr 下载，验签、查撤回、校验通过后原子写入缓存；都失败则每 30 分钟重试。同一个 PDB key 的二进制事实永不改变，所以**缓存永久有效、不做定期刷新**，只有撤回表会刷新。
-- **运行时绘制**：`cc::PaintFlags` 由原生侧在 0x80 字节对齐缓冲中构造；resolver 不再钉死其 `sizeof`。使用前按 offsets 表中的字段偏移逐一确认落在缓冲范围内，因此 Chrome 160 的 0x58 大小不会因旧的 0x48 假设而关闭绘制或越界。偏移表 schema 6 还为拖拽增加 View 屏幕 bounds、Widget 和 HWND 映射函数，旧 schema 文件不得被新 DLL 接受。
+- **运行时绘制**：`cc::PaintFlags` 由原生侧在 0x80 字节对齐缓冲中构造；resolver 不再钉死其 `sizeof`。使用前按 offsets 表中的字段偏移逐一确认落在缓冲范围内，因此 Chrome 160 的 0x58 大小不会因旧的 0x48 假设而关闭绘制或越界。偏移表 schema 6 还为拖拽增加 View 屏幕 bounds 与 `HWNDForView` 映射函数，旧 schema 文件不得被新 DLL 接受。
 - **什么时候必须升 schema**：DLL 开始依赖旧文件里没有的条目（新增 hook、字段、vtable 等），或文件格式变化。做法：
   1. `spec.yaml` 的 `schema` 与 `kOffsetsSchema` 同时 +1；
   2. 手动触发 offsets 工作流，为仍在使用的 Chrome 版本（当前 stable 及前两个）重新生成；新 schema 的文件到位之前，新 DLL 会显示“等待适配”；
@@ -297,5 +297,5 @@ git sparse-checkout set --no-cone <目录...>
 - 结构操作只有两种，都由扩展执行：改父（`attachAsLastChild`）、换兄弟位置（`insertSibling`，父节点不变）。
 - **不要**让 Chrome 自由重排后再从落点索引反推父节点——这是旧方案树错乱的来源。`tabs.onMoved` 只重算兄弟顺序（`adoptOrder`）、父关系不动，再用 `tabs.move` 把前序顺序收敛回来。
 - **收敛（`applyOrder`）**：每个窗口同时只跑一轮，期间的新请求合并成再跑一轮；树标签保持前序，单棵顶层子树内部必须连续，非树块可以留在不同顶层子树之间。扩展从不移动固定/成组/分屏标签。原生拖拽把非树块落进子树中间时，`planTopLevelBoundarySnaps` 纯函数比较块两侧属于该子树的标签数，只把较短侧的树标签跨过块（并列时块吸附到子树后）；`onMoved` 静默 300ms 后执行。Chrome 在原生拖拽尚未结束时会让 `tabs.move` 报 `Tabs cannot be edited right now`，对此最多退避重试 10 秒，其他拒绝仍立即停止。10 秒内超过 150 次移动说明有别的东西在反向移动，暂停该窗口 30 秒。
-- **拖拽落点**：只按松手时光标位置决定结果。源或目标 ArborTab 侧边栏上的树标签产生 nest/before/after；侧边栏空白（含按钮区和行间）回源标签原位并显示横线；不在任何 ArborTab 侧边栏内才执行 dragOut。`end` 落点已删除，末尾位置用最后一个标签的 after 区域。跨窗口命中通过 View::GetBoundsInScreen + View/Widget HWND 映射到对应布局快照，拖拽整棵子树后依目标树关系挂接。固定、成组、分屏标签继续走 Chrome 原生拖拽。
+- **拖拽落点**：只按松手时光标位置决定结果。源或目标 ArborTab 侧边栏上的树标签产生 nest/before/after；侧边栏空白（含按钮区和行间）回源标签原位并显示横线；不在任何 ArborTab 侧边栏内才执行 dragOut。`end` 落点已删除，末尾位置用最后一个标签的 after 区域。侧边栏区域按列判定：x 使用 host view 屏幕矩形的左右边界，y 覆盖该浏览器窗口客户区全高；因此顶部按钮区、固定标签区和标签列表下方空白仍属于侧边栏空白。折叠态按窄栏自己的 x 范围处理。跨窗口命中通过 View::GetBoundsInScreen + HWNDForView 映射到对应布局快照，拖拽整棵子树后依目标树关系挂接。固定、成组、分屏标签继续走 Chrome 原生拖拽。
 - 拖拽期间临时折叠被拖的展开父标签，`dragEnd` 后恢复；`dropOnto` 拒绝把父节点放进自己的后代。指针不在任何 ArborTab 侧边栏内松手时，`dragOut` 发送光标所在窗口的 DIP 坐标，扩展创建窗口并一次迁移整棵子树；空白处松手不改动树。坐标越界时夹取，带 bounds 创建仍失败则去掉 `left/top` 重试。attached/detached 事件在迁移事务里不得提前同步或压平子树。

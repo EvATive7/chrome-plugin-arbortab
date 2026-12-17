@@ -42,12 +42,9 @@ functions:
   views::View::GetBoundsInScreen:
     hook: false
     symbol: "?GetBoundsInScreen@View@views@@QEBA?AVRect@gfx@@XZ"
-  views::View::GetWidget:
+  views::HWNDForView:
     hook: false
-    symbol: "?GetWidget@View@views@@UEAAPEAVWidget@2@XZ"
-  views::Widget::GetNativeWindow:
-    hook: false
-    symbol: "?GetNativeWindow@Widget@views@@QEBAPEAUHWND__@@XZ"
+    private: "views::HWNDForView"
   views::View::OnPaint:
     symbol: "?OnPaint@View@views@@MEAAXPEAVCanvas@gfx@@@Z"
   TabIcon::OnPaint:

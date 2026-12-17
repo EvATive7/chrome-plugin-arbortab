@@ -48,11 +48,9 @@ int g_drop_zone = 0;
 void* g_drop_host = nullptr;
 ULONGLONG g_drop_changed_at = 0;
 using BoundsInScreenFn = void (*)(const void* view, int32_t* out_rect);
-using GetWidgetFn = void* (*)(void* view);
-using GetNativeWindowFn = HWND (*)(const void* widget);
+using HwndForViewFn = HWND (*)(const void* view);
 BoundsInScreenFn g_bounds_in_screen = nullptr;
-GetWidgetFn g_get_widget = nullptr;
-GetNativeWindowFn g_get_native_window = nullptr;
+HwndForViewFn g_hwnd_for_view = nullptr;
 volatile LONG g_drag_begins = 0;
 volatile LONG g_drops = 0;
 volatile LONG g_drag_outs = 0;
@@ -297,17 +295,13 @@ bool CursorInBrowserWindowDip(const POINT& cursor, int& window_x, int& window_y)
 }
 
 bool HostRectOnScreen(const StripSnapshot& strip, RECT& rect, HWND& owner) {
-  if (!strip.host_view || !g_bounds_in_screen || !g_get_widget || !g_get_native_window) {
+  if (!strip.host_view || !g_bounds_in_screen || !g_hwnd_for_view) {
     return false;
   }
   int32_t bounds[4]{};
   owner = nullptr;
   __try {
-    void* widget = g_get_widget(strip.host_view);
-    if (!widget) {
-      return false;
-    }
-    owner = g_get_native_window(widget);
+    owner = g_hwnd_for_view(strip.host_view);
     if (!owner) {
       return false;
     }
@@ -325,6 +319,27 @@ bool HostRectOnScreen(const StripSnapshot& strip, RECT& rect, HWND& owner) {
   rect.right = rect.left + px(bounds[2]);
   rect.bottom = rect.top + px(bounds[3]);
   return bounds[2] > 0 && bounds[3] > 0;
+}
+
+bool SidebarColumnOnScreen(const StripSnapshot& strip, RECT& column, RECT& host_rect,
+                           HWND& owner) {
+  if (!HostRectOnScreen(strip, host_rect, owner)) {
+    return false;
+  }
+  HWND root = GetAncestor(owner, GA_ROOT);
+  RECT client{};
+  POINT top_left{0, 0};
+  POINT bottom_right{};
+  if (!root || !IsWindow(root) || !GetClientRect(root, &client)) {
+    return false;
+  }
+  bottom_right.x = client.right;
+  bottom_right.y = client.bottom;
+  if (!ClientToScreen(root, &top_left) || !ClientToScreen(root, &bottom_right)) {
+    return false;
+  }
+  column = RECT{host_rect.left, top_left.y, host_rect.right, bottom_right.y};
+  return column.right > column.left && column.bottom > column.top;
 }
 
 HWND BrowserRootAtPoint(const POINT& cursor) {
@@ -373,16 +388,17 @@ void UpdateOwnedDrag(const EventPoint& point) {
     if (!candidate.updated_at || GetTickCount64() - candidate.updated_at > 60000) {
       continue;
     }
-    RECT rect{};
+    RECT host_rect{};
+    RECT column{};
     HWND owner = nullptr;
-    if (!HostRectOnScreen(candidate, rect, owner) ||
-        GetAncestor(owner, GA_ROOT) != point_window || cursor.x < rect.left ||
-        cursor.x >= rect.right || cursor.y < rect.top || cursor.y >= rect.bottom) {
+    if (!SidebarColumnOnScreen(candidate, column, host_rect, owner) ||
+        GetAncestor(owner, GA_ROOT) != point_window || cursor.x < column.left ||
+        cursor.x >= column.right || cursor.y < column.top || cursor.y >= column.bottom) {
       continue;
     }
     if (!target_strip || candidate.updated_at > newest) {
       target_strip = &candidate;
-      target_rect = rect;
+      target_rect = host_rect;
       newest = candidate.updated_at;
     }
   }
@@ -445,9 +461,11 @@ void EndOwnDrag(bool cancelled) {
   int window_y = 0;
   const bool has_window_point = CursorInBrowserWindowDip(cursor, window_x, window_y);
   RECT sidebar{};
+  RECT host_rect{};
   HWND sidebar_owner = nullptr;
   const StripSnapshot* source_strip = FindStripSnapshot(g_pressed_host);
-  const bool has_sidebar = source_strip && HostRectOnScreen(*source_strip, sidebar, sidebar_owner);
+  const bool has_sidebar = source_strip &&
+                           SidebarColumnOnScreen(*source_strip, sidebar, host_rect, sidebar_owner);
   ARB_DEBUG("owned drag release: cancelled=%d cursor=(%ld,%ld) sidebar=%s(%ld,%ld,%ld,%ld) outside=%d target=%d zone=%s",
             cancelled ? 1 : 0, cursor.x, cursor.y, has_sidebar ? "yes" : "no",
             has_sidebar ? sidebar.left : 0, has_sidebar ? sidebar.top : 0,
@@ -671,10 +689,8 @@ bool InstallDragFeature(HMODULE chrome_dll, const Offsets& offsets, DragFeature&
   };
   g_bounds_in_screen = reinterpret_cast<BoundsInScreenFn>(
       function("views::View::GetBoundsInScreen"));
-  g_get_widget = reinterpret_cast<GetWidgetFn>(function("views::View::GetWidget"));
-  g_get_native_window = reinterpret_cast<GetNativeWindowFn>(
-      function("views::Widget::GetNativeWindow"));
-  if (!g_bounds_in_screen || !g_get_widget || !g_get_native_window) {
+  g_hwnd_for_view = reinterpret_cast<HwndForViewFn>(function("views::HWNDForView"));
+  if (!g_bounds_in_screen || !g_hwnd_for_view) {
     ARB_WARN("offsets table lacks view-to-window geometry functions; drag feature disabled");
     return false;
   }
