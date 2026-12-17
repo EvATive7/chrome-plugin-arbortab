@@ -22,6 +22,46 @@
 namespace arbortab {
 namespace {
 
+constexpr size_t kMaxFavIconBytes = 32768;
+
+std::vector<uint8_t> DecodeBase64(const std::string& input) {
+  if (input.empty() || input.size() > kMaxFavIconBytes * 2) {
+    return {};
+  }
+  static constexpr int kInvalid = -1;
+  auto val = [](unsigned char ch) -> int {
+    if (ch >= 'A' && ch <= 'Z') return ch - 'A';
+    if (ch >= 'a' && ch <= 'z') return ch - 'a' + 26;
+    if (ch >= '0' && ch <= '9') return ch - '0' + 52;
+    if (ch == '+') return 62;
+    if (ch == '/') return 63;
+    return kInvalid;
+  };
+  std::vector<uint8_t> out;
+  out.reserve((input.size() * 3) / 4);
+  uint32_t acc = 0;
+  int bits = -8;
+  for (unsigned char ch : input) {
+    if (ch == '=') {
+      break;
+    }
+    const int d = val(ch);
+    if (d == kInvalid) {
+      return {};
+    }
+    acc = (acc << 6) | static_cast<uint32_t>(d);
+    bits += 6;
+    if (bits >= 0) {
+      out.push_back(static_cast<uint8_t>((acc >> bits) & 0xFFu));
+      bits -= 8;
+      if (out.size() > kMaxFavIconBytes) {
+        return {};
+      }
+    }
+  }
+  return out;
+}
+
 std::mutex g_status_mutex;
 ServerStatus g_status;
 std::string g_native_version;
@@ -171,9 +211,11 @@ void HandleMessageUnsafe(LinkClient& client, const std::string& text) {
       }
     }
     std::map<int, TabDisplayState> states;
+    std::map<int, std::vector<uint8_t>> favicons;
     if (message.contains("tabs") && message["tabs"].is_object()) {
       for (const auto& [key, node] : message["tabs"].items()) {
         TabDisplayState state;
+        std::vector<uint8_t> favicon;
         if (node.is_object()) {
           state.depth = node.value("depth", 0);
           state.hidden = node.value("hidden", false);
@@ -181,11 +223,19 @@ void HandleMessageUnsafe(LinkClient& client, const std::string& text) {
           state.collapsed = node.value("collapsed", false);
           state.tree_tab = node.value("treeTab", false);
           state.hidden_count = node.value("hiddenCount", 0);
+          state.descendant_count = node.value("descendantCount", 0);
           const std::string title = node.value("title", std::string());
           strncpy_s(state.title.data(), state.title.size(), title.c_str(), _TRUNCATE);
+          if (node.contains("favIconData") && node["favIconData"].is_string()) {
+            favicon = DecodeBase64(node["favIconData"].get<std::string>());
+          }
         }
         try {
-          states[std::stoi(key)] = state;
+          const int tab_id = std::stoi(key);
+          states[tab_id] = state;
+          if (!favicon.empty()) {
+            favicons[tab_id] = std::move(favicon);
+          }
         } catch (...) {
           continue;
         }
@@ -208,7 +258,7 @@ void HandleMessageUnsafe(LinkClient& client, const std::string& text) {
         }
       }
     }
-    if (GlobalState().ReplaceAll(client.id, tabs, states, config)) {
+    if (GlobalState().ReplaceAll(client.id, tabs, states, config, favicons)) {
       ARB_DEBUG("state update from client %d: %zu tabs (%s)", client.id, states.size(),
                 GlobalState().Describe().c_str());
       UiThreadRequestRefresh();

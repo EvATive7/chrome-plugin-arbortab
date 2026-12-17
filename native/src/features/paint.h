@@ -7,6 +7,7 @@
 #include <windows.h>
 
 #include <cstdint>
+#include <string>
 #include <string_view>
 
 #include "core/offsets.h"
@@ -60,5 +61,7 @@ void DrawSmallTextCentered(void* canvas, std::u16string_view text, uint32_t colo
 void BeginLayerAlpha(void* canvas, uint8_t alpha);
 void EndLayer(void* canvas);
 bool LayersAvailable();
+
+std::u16string Utf8ToUtf16(const std::string& text);
 
 }  // namespace arbortab

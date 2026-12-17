@@ -61,6 +61,7 @@ set(ARBORTAB_SOURCES
   src/features/anim.cpp
   src/features/decor.cpp
   src/features/drag.cpp
+  src/features/drag_preview.cpp
   src/features/layout.cpp
   src/features/mouse.cpp
   src/features/paint.cpp
@@ -74,7 +75,7 @@ set(ARBORTAB_SOURCES
 add_library(version SHARED ${ARBORTAB_SOURCES} version.def "${CMAKE_CURRENT_BINARY_DIR}/version.rc")
 target_include_directories(version PRIVATE src third_party third_party/json)
 # version.dll itself is never linked: every forwarded call goes through GetProcAddress.
-target_link_libraries(version PRIVATE minhook winhttp shlwapi shell32)
+target_link_libraries(version PRIVATE minhook winhttp shlwapi shell32 gdiplus)
 target_compile_definitions(version PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX _CRT_SECURE_NO_WARNINGS
   ARBORTAB_VERSION="${ARBORTAB_VERSION}")
 # Build time written to native.log (main.cpp), so tools/dev/dev.py can tell which DLL a
@@ -105,3 +106,9 @@ set_target_properties(version PROPERTIES
   SUFFIX ".dll"
   LINK_FLAGS "/INCREMENTAL:NO"
 )
+
+enable_testing()
+add_executable(drag_preview_test tests/drag_preview_test.cpp)
+target_include_directories(drag_preview_test PRIVATE src)
+target_compile_options(drag_preview_test PRIVATE /W4 /permissive- /Zc:__cplusplus /utf-8 /EHsc)
+add_test(NAME drag_preview_test COMMAND drag_preview_test)

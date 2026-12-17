@@ -205,6 +205,19 @@ function scheduleSend() {
   }, 16);
 }
 
+const MAX_INLINE_FAVICON_BYTES = 32768;
+const RASTER_DATA_FAVICON_PREFIX =
+  /^data:image\/(?:png|jpeg|jpg|gif|bmp|x-icon|vnd\.microsoft\.icon);base64,([A-Za-z0-9+/=]+)$/i;
+
+function inlineFavIconData(tab) {
+  const url = tab?.favIconUrl;
+  if (typeof url !== 'string' || url.length > MAX_INLINE_FAVICON_BYTES * 2) {
+    return '';
+  }
+  const match = RASTER_DATA_FAVICON_PREFIX.exec(url);
+  return match && match[1].length <= MAX_INLINE_FAVICON_BYTES * 2 ? match[1] : '';
+}
+
 async function sendState() {
   if (!link.isConnected) {
     return;
@@ -222,10 +235,12 @@ async function sendState() {
     for (const tabId of display.windowTabs) {
       windowTabs.push(tabId);
       const tab = byIndex.find((candidate) => candidate.id === tabId);
+      const favIconData = inlineFavIconData(tab);
       allTabs[tabId] = {
         ...display.tabs[tabId],
         title: tab?.title || '',
         treeTab: isTreeTab(tab),
+        ...(favIconData ? { favIconData } : {}),
       };
     }
   }
@@ -719,8 +734,8 @@ async function onDetached(tabId, detachInfo) {
 
 async function onUpdated(tabId, changeInfo, tab) {
   await ensureInit();
-  if ('title' in changeInfo) {
-    // The native count badge follows the rendered title, so title changes need a fresh snapshot.
+  if ('title' in changeInfo || ('favIconUrl' in changeInfo && inlineFavIconData(tab))) {
+    // The native count badge and drag preview follow the title and inline favicon.
     bumpState();
   }
   if (!('pinned' in changeInfo) && !('groupId' in changeInfo) && !('splitViewId' in changeInfo)) {

@@ -237,8 +237,10 @@ test('displayState reports depth, hidden flags and child counts', () => {
   assert.equal(display.tabs[1].hasChildren, true);
   assert.equal(display.tabs[1].collapsed, true);
   assert.equal(display.tabs[1].hiddenCount, 2);
+  assert.equal(display.tabs[1].descendantCount, 2);
   assert.equal(display.tabs[2].hidden, true);
   assert.equal(display.tabs[2].depth, 1);
+  assert.equal(display.tabs[2].descendantCount, 0);
 });
 
 test('isExternalLinkTab distinguishes external links from in-page openings', () => {

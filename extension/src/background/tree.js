@@ -395,6 +395,7 @@ export function displayState(state, tabIds = preorder(state)) {
       hasChildren: children.length > 0,
       collapsed: node ? node.collapsed : false,
       hiddenCount: hiddenCount(state, tabId),
+      descendantCount: descendantsOf(state, tabId).length,
     };
   }
   return { windowTabs: [...tabIds], tabs };

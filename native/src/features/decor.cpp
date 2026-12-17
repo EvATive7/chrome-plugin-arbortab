@@ -109,22 +109,6 @@ std::unordered_map<int, BadgeMotion> g_badges;
 // we shorten the label, so recomputing from its bounds there would make the badge drift left.
 std::unordered_map<int, Badge> g_badge_geometry;
 
-std::u16string Utf8ToUtf16(const std::string& text) {
-  if (text.empty()) {
-    return {};
-  }
-  const int length = MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, text.data(),
-                                         static_cast<int>(text.size()), nullptr, 0);
-  if (length <= 0) {
-    return {};
-  }
-  std::u16string converted(static_cast<size_t>(length), u'\0');
-  MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, text.data(),
-                      static_cast<int>(text.size()), reinterpret_cast<wchar_t*>(converted.data()),
-                      length);
-  return converted;
-}
-
 Badge BadgeFor(const void* tab_view, const void* title_view, const TabDisplayState& state) {
   Badge badge;
   const DisplayConfig config = GlobalState().Config();

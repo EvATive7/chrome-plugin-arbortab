@@ -14,6 +14,7 @@
 #include "core/state.h"
 #include "core/ui_thread.h"
 #include "features/anim.h"
+#include "features/drag_preview.h"
 #include "features/layout.h"
 #include "features/paint.h"
 #include "link/server.h"
@@ -353,12 +354,64 @@ HWND BrowserRootAtPoint(const POINT& cursor) {
 }
 
 
+bool TryReadThemeInk(void* view, Ink& out) {
+  if (!view) {
+    return false;
+  }
+  __try {
+    if (!GlobalApi().IsTabView(view)) {
+      return false;
+    }
+    out = ThemeInk(view);
+    return true;
+  } __except (EXCEPTION_EXECUTE_HANDLER) {
+    return false;
+  }
+}
+
+int CountDescendantsInSnapshot(const void* tab_view, int tab_id) {
+  const StripRow* source_row = nullptr;
+  const StripSnapshot* snapshot = FindStripSnapshotForTabView(tab_view, &source_row);
+  if (!snapshot || !source_row) {
+    return 0;
+  }
+  int count = 0;
+  for (size_t index = 0; index < snapshot->count; ++index) {
+    if (snapshot->rows[index].tab_id != tab_id) {
+      continue;
+    }
+    for (size_t next = index + 1;
+         next < snapshot->count && snapshot->rows[next].depth > source_row->depth; ++next) {
+      ++count;
+    }
+    break;
+  }
+  return count;
+}
+
 void BeginOwnDrag() {
   g_drag_source = g_pressed_tab;
   g_drag_outside = false;
   g_dragging = true;
   InterlockedIncrement(&g_drag_begins);
   GhostApply(g_pressed_view);
+  const TabDisplayState tab_state = GlobalState().Get(g_drag_source);
+  DragPreviewContent preview;
+  preview.title = Utf8ToUtf16(tab_state.title.data());
+  preview.descendant_count = tab_state.descendant_count;
+  if (preview.descendant_count <= 0 && tab_state.has_children) {
+    preview.descendant_count = tab_state.collapsed && tab_state.hidden_count > 0
+                                   ? tab_state.hidden_count
+                                   : CountDescendantsInSnapshot(g_pressed_view, g_drag_source);
+  }
+  preview.favicon_bytes = GlobalState().FavIcon(g_drag_source);
+  preview.ink = Ink{0xFF0B57D0u, 0xFF1F1F1Fu, 0xFF474747u, 0xFFD3E3FDu};
+  TryReadThemeInk(g_pressed_view, preview.ink);
+  preview.accent = AccentColor(preview.ink);
+  POINT cursor{};
+  if (GetCursorPos(&cursor)) {
+    ShowDragPreview(cursor, preview);
+  }
   ARB_DEBUG("owned drag started: source tab %d, host %p", g_drag_source, g_pressed_host);
   BroadcastJson("{\"type\":\"dragBegin\",\"draggedTabId\":" +
                 std::to_string(g_drag_source) + "}");
@@ -372,6 +425,7 @@ void UpdateOwnedDrag(const EventPoint& point) {
     ClearDropHit();
     return;
   }
+  MoveDragPreview(cursor);
   HWND point_window = BrowserRootAtPoint(cursor);
   if (!point_window) {
     g_drag_outside = true;
@@ -473,6 +527,7 @@ void EndOwnDrag(bool cancelled) {
             outside ? 1 : 0, target, ZoneName(zone));
 
   g_dragging = false;
+  DestroyDragPreview();
   // Restore and repaint before sending a transfer request: tabs.move may destroy the source host.
   GhostEnd();
   ClearDropHit();

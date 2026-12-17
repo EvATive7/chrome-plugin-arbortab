@@ -18,6 +18,7 @@ struct TabDisplayState {
   bool collapsed = false;
   bool tree_tab = false;  // extension-owned tree scope (not pinned, grouped, or split)
   int hidden_count = 0;
+  int descendant_count = 0;
   // Fixed storage keeps this state trivially destructible: it is copied inside guarded UI
   // hooks where MSVC does not allow objects that require C++ unwinding.
   std::array<char, 1024> title{};
@@ -41,10 +42,12 @@ class StateStore {
  public:
   // Replaces the full snapshot for one client. Returns true when anything changed.
   bool ReplaceAll(int client_id, const std::vector<int>& tabs,
-                  const std::map<int, TabDisplayState>& states, const DisplayConfig& config);
+                  const std::map<int, TabDisplayState>& states, const DisplayConfig& config,
+                  const std::map<int, std::vector<uint8_t>>& favicons = {});
   void RemoveClient(int client_id);
 
   TabDisplayState Get(int tab_id) const;
+  std::vector<uint8_t> FavIcon(int tab_id) const;
   // Like Get, but tells whether any client has described the tab yet.
   bool Find(int tab_id, TabDisplayState& out) const;
   DisplayConfig Config() const;
@@ -67,6 +70,7 @@ class StateStore {
   // Tab ids are unique inside one browser process, so a single flat table with
   // last-writer-wins semantics is enough (and correct with several profiles connected).
   std::map<int, TabDisplayState> tabs_;
+  std::map<int, std::vector<uint8_t>> favicons_;
   std::map<int, std::vector<int>> client_tabs_;
   std::map<int, std::vector<int>> client_order_;  // last reported strip order per client
   DisplayConfig config_;

@@ -129,7 +129,7 @@ DLL 在 `chrome.dll` 映射后**立即**启动两个传输，不等偏移量，�
 - **扩展连接**（`native-link.js`）：只连桥；桥未注册（`missing`）、浏览器里没有模块（`module-not-loaded`）或其它失败时退避重试（最长 30 秒）。当前传输和桥的状态会出现在设置页“关于与诊断”和调试信息里。
 - **来源限制**：`config.ini` 的 `extensions` 可限定扩展 ID，两个传输都适用；为空时放行任意扩展（桥本身已受 `allowed_origins` 限制）。
 - **握手**：扩展发 `hello {protocol, extVersion}`；DLL 回 `hello {protocolMin, protocolMax, nativeVersion, features, offsets {status, schema, chromeVersion}, safeMode {active, crashes, limit}}`。状态变化时（偏移量到位、功能启用）DLL 主动推送同样结构的 `status`。
-- **业务消息**：扩展 → DLL：`state`（窗口标签顺序、每个标签的 depth/hidden/collapsed/hasChildren/hiddenCount/treeTab、外观配置），DLL 只负责照着画、不保存树；`safeMode.reset`（用户在设置页点“重新启用”）。DLL → 扩展：折叠点击、`dragBegin`/`dropOnto`/`dragOut`/`dragEnd`。`dragOut` 带相对浏览器窗口的 DIP 坐标，扩展新建窗口并按前序一次迁移整棵子树。
+- **业务消息**：扩展 → DLL：`state`（窗口标签顺序、每个标签的 depth/hidden/collapsed/hasChildren/hiddenCount/descendantCount/treeTab/title 及可选内联位图 `favIconData`、外观配置），DLL 只负责照着画、不保存树；`safeMode.reset`（用户在设置页点“重新启用”）。DLL → 扩展：折叠点击、`dragBegin`/`dropOnto`/`dragOut`/`dragEnd`。`dragOut` 带相对浏览器窗口的 DIP 坐标，扩展新建窗口并按前序一次迁移整棵子树。
 - **诊断**：`debug.report`（版本、构建、PID、传输、偏移量来源、安全模式、config、计数器、`native.log` 末尾 120 行；协议不兼容时也允许）、`debug.layout`（布局快照，测试用）。
 
 ## 安全模式（崩溃保护）
@@ -299,4 +299,4 @@ git sparse-checkout set --no-cone <目录...>
 - **不要**让 Chrome 自由重排后再从落点索引反推父节点——这是旧方案树错乱的来源。`tabs.onMoved` 只重算兄弟顺序（`adoptOrder`）、父关系不动，再用 `tabs.move` 把前序顺序收敛回来。
 - **收敛（`applyOrder`）**：每个窗口同时只跑一轮，期间的新请求合并成再跑一轮；树标签保持前序，单棵顶层子树内部必须连续，非树块可以留在不同顶层子树之间。扩展从不移动固定/成组/分屏标签。原生拖拽把非树块落进子树中间时，`planTopLevelBoundarySnaps` 纯函数比较块两侧属于该子树的标签数，只把较短侧的树标签跨过块（并列时块吸附到子树后）；`onMoved` 静默 300ms 后执行。Chrome 在原生拖拽尚未结束时会让 `tabs.move` 报 `Tabs cannot be edited right now`，对此最多退避重试 10 秒，其他拒绝仍立即停止。10 秒内超过 150 次移动说明有别的东西在反向移动，暂停该窗口 30 秒。
 - **拖拽落点**：只按松手时光标位置决定结果。源或目标 ArborTab 侧边栏上的树标签产生 nest/before/after；侧边栏空白（含按钮区和行间）回源标签原位并显示横线；不在任何 ArborTab 侧边栏内才执行 dragOut。`end` 落点已删除，末尾位置用最后一个标签的 after 区域。侧边栏区域按列判定：x 使用 host view 屏幕矩形的左右边界，y 覆盖该浏览器窗口客户区全高；因此顶部按钮区、固定标签区和标签列表下方空白仍属于侧边栏空白。折叠态按窄栏自己的 x 范围处理。跨窗口命中通过 View::GetBoundsInScreen + HWNDForView 映射到对应布局快照，拖拽整棵子树后依目标树关系挂接。固定、成组、分屏标签继续走 Chrome 原生拖拽。
-- 拖拽期间临时折叠被拖的展开父标签，`dragEnd` 后恢复；`dropOnto` 拒绝把父节点放进自己的后代。指针不在任何 ArborTab 侧边栏内松手时，`dragOut` 发送光标所在窗口的 DIP 坐标，扩展创建窗口并一次迁移整棵子树；空白处松手不改动树。坐标越界时夹取，带 bounds 创建仍失败则去掉 `left/top` 重试。attached/detached 事件在迁移事务里不得提前同步或压平子树。
+- 拖拽期间临时折叠被拖的展开父标签，`dragEnd` 后恢复；原位源标签半透明（ghost），同时在 UI 线程创建置顶穿透分层窗口（`drag_preview`，含 favicon 或默认图标 + 单行标题 + `+N` 后代角标）跟随光标移动，跨窗口与拖出窗口外均可见，结束/取消/丢失捕获时销毁。`dropOnto` 拒绝把父节点放进自己的后代。指针不在任何 ArborTab 侧边栏内松手时，`dragOut` 发送光标所在窗口的 DIP 坐标，扩展创建窗口并一次迁移整棵子树；空白处松手不改动树。坐标越界时夹取，带 bounds 创建仍失败则去掉 `left/top` 重试。attached/detached 事件在迁移事务里不得提前同步或压平子树。
