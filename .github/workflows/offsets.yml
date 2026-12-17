@@ -3,6 +3,18 @@ name: Resolve Chrome offsets
 on:
   workflow_dispatch:
     inputs:
+      version:
+        description: "Resolve this one build instead of what Omaha serves (needs installer_url). For a build Omaha no longer offers"
+        required: false
+        default: ""
+      installer_url:
+        description: "https URL of that build's uncompressed installer on edgedl.me.gvt1.com or dl.google.com"
+        required: false
+        default: ""
+      installer_sha256:
+        description: "Optional SHA-256 of the installer; when empty the installer is only logged, not checked"
+        required: false
+        default: ""
       revoke:
         description: "Leave empty for a normal run. Only to revoke a published offsets file: its SHA-256 (see AGENTS.md)"
         required: false
@@ -43,7 +55,23 @@ jobs:
 
       - name: Query stable Chrome builds
         id: chrome
+        env:
+          MANUAL_VERSION: ${{ inputs.version }}
+          MANUAL_URL: ${{ inputs.installer_url }}
+          MANUAL_SHA256: ${{ inputs.installer_sha256 }}
         run: |
+          if [ -n "$MANUAL_VERSION$MANUAL_URL" ]; then
+            # Manual run for one named build. The installer is later unpacked and its chrome.dll
+            # must carry this version, so a wrong pairing fails instead of publishing.
+            [[ "$MANUAL_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::version must look like 160.0.8195.44"; exit 1; }
+            [[ "$MANUAL_URL" =~ ^https://(edgedl\.me\.gvt1\.com|dl\.google\.com)/[A-Za-z0-9._/-]+\.exe$ ]] || { echo "::error::installer_url must be an https .exe on edgedl.me.gvt1.com or dl.google.com"; exit 1; }
+            [[ -z "$MANUAL_SHA256" || "$MANUAL_SHA256" =~ ^[0-9A-Fa-f]{64}$ ]] || { echo "::error::installer_sha256 must be 64 hex digits"; exit 1; }
+            builds=$(jq -nc --arg v "$MANUAL_VERSION" --arg u "$MANUAL_URL" --arg h "${MANUAL_SHA256,,}" '[{version:$v,url:$u,sha256:$h}]')
+            echo "manual build: $builds"
+            echo "builds=$builds" >> "$GITHUB_OUTPUT"
+            echo "count=1" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
           if git fetch origin offsets:refs/remotes/origin/offsets 2>/dev/null; then
             git worktree add --detach ../offsets-branch origin/offsets
           else
@@ -85,7 +113,8 @@ jobs:
           New-Item -ItemType Directory -Force -Path D:\arbortab | Out-Null
           curl.exe -L --fail --retry 5 --output D:\arbortab\chrome-installer.exe '${{ matrix.build.url }}'
           $actual = (Get-FileHash D:\arbortab\chrome-installer.exe -Algorithm SHA256).Hash.ToLowerInvariant()
-          if ($actual -ne '${{ matrix.build.sha256 }}') { throw "Installer hash mismatch: $actual" }
+          if ('${{ matrix.build.sha256 }}' -eq '') { Write-Host "Installer SHA-256 (not checked): $actual" }
+          elseif ($actual -ne '${{ matrix.build.sha256 }}') { throw "Installer hash mismatch: $actual" }
           ./tools/ci/extract-chrome.ps1 -Installer D:\arbortab\chrome-installer.exe -Output D:\arbortab\extracted -Version '${{ matrix.build.version }}'
 
       - name: Read PDB key
