@@ -1,6 +1,6 @@
 # Offsets schema: must equal kOffsetsSchema (native/src/core/offsets.h). Bump both when the
 # module starts to depend on entries older files lack; see AGENTS.md ("偏移量").
-schema: 5
+schema: 6
 platform: win64
 functions:
   TabView::OnMousePressed:
@@ -39,6 +39,15 @@ functions:
   views::View::SchedulePaint:
     hook: false
     symbol: "?SchedulePaint@View@views@@QEAAXXZ"
+  views::View::GetBoundsInScreen:
+    hook: false
+    symbol: "?GetBoundsInScreen@View@views@@QEBA?AVRect@gfx@@XZ"
+  views::View::GetWidget:
+    hook: false
+    symbol: "?GetWidget@View@views@@UEAAPEAVWidget@2@XZ"
+  views::Widget::GetNativeWindow:
+    hook: false
+    symbol: "?GetNativeWindow@Widget@views@@QEBAPEAUHWND__@@XZ"
   views::View::OnPaint:
     symbol: "?OnPaint@View@views@@MEAAXPEAVCanvas@gfx@@@Z"
   TabIcon::OnPaint:
@@ -196,7 +205,6 @@ types:
   ui::LocatedEvent: 0xc0
   views::ProposedLayout: 0x190
   views::ChildLayout: 0x30
-  cc::PaintFlags: 0x48
   gfx::FontList: 0x8
 checks:
   ChildLayoutList: "absl::InlinedVector<views::ChildLayout,8>"

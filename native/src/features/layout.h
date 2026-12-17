@@ -46,16 +46,14 @@ const StripSnapshot* FindStripSnapshot(const void* host_view);
 // When requested, `row_out` points at that view's row inside the returned snapshot.
 const StripSnapshot* FindStripSnapshotForTabView(const void* tab_view,
                                                  const StripRow** row_out = nullptr);
-// Most recently updated snapshot (diagnostic fallback only).
-const StripSnapshot* LatestStripSnapshot();
+// All currently cached vertical strip snapshots (UI-thread-only); entries may be stale and must
+// be validated before dereferencing their host views.
+const StripSnapshot* StripSnapshots(size_t& count);
 
 // Rows narrower than this are the icon-only tabs of the collapsed strip (about 40 DIP wide):
 // they get no indent and no tree decorations. Full rows (expanded strip or its hover flyout)
 // are well above it.
 constexpr int32_t kMinTreeRowWidth = 100;
-
-// Vertical space kept below the last tab (room for the "drop at the end" indicator).
-constexpr int32_t kBottomPadding = 4;
 
 // Serialises the geometry of the last rewritten layout pass (used by tests and the
 // `debug.layout` protocol message).

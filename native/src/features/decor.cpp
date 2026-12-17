@@ -407,7 +407,6 @@ void PaintContainer(void* self, void* canvas) {
     return;
   }
   PaintGuides(self, canvas, *strip);
-  PaintDropEnd(self, canvas);
 }
 
 // void views::View::OnPaint(gfx::Canvas*): runs for every view that does not override it, so

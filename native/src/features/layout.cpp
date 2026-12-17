@@ -469,7 +469,7 @@ void RewriteLayout(void* layout_ptr, const void* layout_object) {
   }
   // Always own the height: hidden and folding rows no longer take their native space.
   int32_t* host_size = reinterpret_cast<int32_t*>(layout + g_layout_offsets.host_size);
-  host_size[1] = y + kBottomPadding;
+  host_size[1] = y;
 }
 
 // SEH-guarded entry point: a stray pointer in a rewritten layout must never kill the browser.
@@ -802,14 +802,9 @@ const StripSnapshot* FindStripSnapshotForTabView(const void* tab_view, const Str
   return nullptr;
 }
 
-const StripSnapshot* LatestStripSnapshot() {
-  const StripSnapshot* latest = nullptr;
-  for (const StripSnapshot& snapshot : g_snapshots) {
-    if (snapshot.updated_at && (!latest || snapshot.updated_at > latest->updated_at)) {
-      latest = &snapshot;
-    }
-  }
-  return latest;
+const StripSnapshot* StripSnapshots(size_t& count) {
+  count = kMaxSnapshots;
+  return g_snapshots;
 }
 
 std::string DescribeLastLayoutJson() {

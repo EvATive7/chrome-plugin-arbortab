@@ -47,6 +47,12 @@ int g_drop_target_tab = 0;
 int g_drop_zone = 0;
 void* g_drop_host = nullptr;
 ULONGLONG g_drop_changed_at = 0;
+using BoundsInScreenFn = void (*)(const void* view, int32_t* out_rect);
+using GetWidgetFn = void* (*)(void* view);
+using GetNativeWindowFn = HWND (*)(const void* widget);
+BoundsInScreenFn g_bounds_in_screen = nullptr;
+GetWidgetFn g_get_widget = nullptr;
+GetNativeWindowFn g_get_native_window = nullptr;
 volatile LONG g_drag_begins = 0;
 volatile LONG g_drops = 0;
 volatile LONG g_drag_outs = 0;
@@ -62,7 +68,7 @@ constexpr int kZoneNone = 0;
 constexpr int kZoneNest = 1;
 constexpr int kZoneBefore = 2;
 constexpr int kZoneAfter = 3;
-constexpr int kZoneEnd = 4;
+constexpr int kZoneBlank = 4;
 
 const char* ZoneName(int zone) {
   switch (zone) {
@@ -72,8 +78,6 @@ const char* ZoneName(int zone) {
       return "before";
     case kZoneAfter:
       return "after";
-    case kZoneEnd:
-      return "end";
     default:
       return "none";
   }
@@ -196,25 +200,20 @@ struct DropHit {
   int zone = kZoneNone;
 };
 
-DropHit FindDropTarget(const StripSnapshot& strip, int32_t pointer_y, int source_tab) {
+DropHit FindDropTarget(const StripSnapshot& strip, int32_t pointer_x, int32_t pointer_y,
+                       int source_tab) {
   if (strip.count == 0) {
     return {};
   }
-  if (pointer_y >= strip.content_bottom) {
-    for (size_t index = strip.count; index > 0; --index) {
-      const StripRow& row = strip.rows[index - 1];
-      if (row.tab_id != source_tab && IsTreeTab(row.tab_id)) {
-        return DropHit{row.view, row.tab_id, kZoneEnd};
-      }
-    }
+  if (pointer_y < strip.rows[0].y) {
     return {};
   }
   for (size_t index = 0; index < strip.count; ++index) {
     const StripRow& row = strip.rows[index];
-    const int32_t top = index == 0 ? INT32_MIN : row.y;
-    const int32_t bottom = index + 1 < strip.count ? strip.rows[index + 1].y
-                                                   : strip.content_bottom;
-    if (pointer_y < top || pointer_y >= bottom) {
+    const int32_t top = row.y;
+    const int32_t bottom = row.y + row.height;
+    if (pointer_y < top || pointer_y >= bottom || pointer_x < row.x ||
+        pointer_x >= row.x + row.width) {
       continue;
     }
     if (row.tab_id == source_tab || row.height <= 0 || !IsTreeTab(row.tab_id)) {
@@ -236,8 +235,7 @@ void SetDropHit(const StripSnapshot& strip, const DropHit& hit) {
   }
   void* previous = g_drop_target_view;
   void* previous_host = g_drop_host;
-  const bool end_changed = (g_drop_zone == kZoneEnd) != (hit.zone == kZoneEnd) ||
-                           previous_host != strip.host_view;
+  const bool changed = previous_host != strip.host_view;
   g_drop_target_view = hit.view;
   g_drop_target_tab = hit.tab_id;
   g_drop_zone = hit.zone;
@@ -245,7 +243,7 @@ void SetDropHit(const StripSnapshot& strip, const DropHit& hit) {
   g_drop_changed_at = GetTickCount64();
   Repaint(previous);
   Repaint(hit.view);
-  if (end_changed) {
+  if (changed) {
     Repaint(previous_host);
     Repaint(g_drop_host);
   }
@@ -274,19 +272,12 @@ void ClearPress() {
   g_press_y = 0.f;
 }
 
+HWND BrowserRootAtPoint(const POINT& cursor);
+
 bool CursorInBrowserWindowDip(const POINT& cursor, int& window_x, int& window_y) {
-  HWND window = g_pressed_window;
-  if (window && !IsWindow(window)) {
-    window = nullptr;
-  }
-  if (!window) {
-    window = GetCapture();
-  }
-  if (window) {
-    window = GetAncestor(window, GA_ROOT);
-  }
-  if (!window) {
-    window = GetAncestor(WindowFromPoint(cursor), GA_ROOT);
+  HWND window = BrowserRootAtPoint(cursor);
+  if (!window && g_pressed_window && IsWindow(g_pressed_window)) {
+    window = GetAncestor(g_pressed_window, GA_ROOT);
   }
   DWORD process_id = 0;
   GetWindowThreadProcessId(window, &process_id);
@@ -305,6 +296,48 @@ bool CursorInBrowserWindowDip(const POINT& cursor, int& window_x, int& window_y)
   return true;
 }
 
+bool HostRectOnScreen(const StripSnapshot& strip, RECT& rect, HWND& owner) {
+  if (!strip.host_view || !g_bounds_in_screen || !g_get_widget || !g_get_native_window) {
+    return false;
+  }
+  int32_t bounds[4]{};
+  owner = nullptr;
+  __try {
+    void* widget = g_get_widget(strip.host_view);
+    if (!widget) {
+      return false;
+    }
+    owner = g_get_native_window(widget);
+    if (!owner) {
+      return false;
+    }
+    g_bounds_in_screen(strip.host_view, bounds);
+  } __except (EXCEPTION_EXECUTE_HANDLER) {
+    owner = nullptr;
+    return false;
+  }
+  const UINT dpi = std::max<UINT>(96, GetDpiForWindow(owner));
+  const auto px = [dpi](int32_t value) {
+    return static_cast<LONG>(std::lround(static_cast<double>(value) * dpi / 96.0));
+  };
+  rect.left = px(bounds[0]);
+  rect.top = px(bounds[1]);
+  rect.right = rect.left + px(bounds[2]);
+  rect.bottom = rect.top + px(bounds[3]);
+  return bounds[2] > 0 && bounds[3] > 0;
+}
+
+HWND BrowserRootAtPoint(const POINT& cursor) {
+  HWND window = GetAncestor(WindowFromPoint(cursor), GA_ROOT);
+  DWORD process_id = 0;
+  if (!window || !IsWindow(window)) {
+    return nullptr;
+  }
+  GetWindowThreadProcessId(window, &process_id);
+  return process_id == GetCurrentProcessId() ? window : nullptr;
+}
+
+
 void BeginOwnDrag() {
   g_drag_source = g_pressed_tab;
   g_drag_outside = false;
@@ -317,37 +350,90 @@ void BeginOwnDrag() {
 }
 
 void UpdateOwnedDrag(const EventPoint& point) {
-  const StripRow* source_row = nullptr;
-  const StripSnapshot* strip = FindStripSnapshotForTabView(g_pressed_view, &source_row);
-  if (!strip || !source_row || strip->host_view != g_pressed_host) {
-    return;
-  }
-  const int32_t pointer_x = source_row->x + static_cast<int32_t>(std::lround(point.x));
-  const int32_t pointer_y = source_row->y + static_cast<int32_t>(std::lround(point.y));
-  int32_t left = INT32_MAX;
-  int32_t right = INT32_MIN;
-  int32_t top = INT32_MAX;
-  for (size_t index = 0; index < strip->count; ++index) {
-    const StripRow& row = strip->rows[index];
-    left = std::min(left, row.x - row.shift);
-    right = std::max(right, row.x + row.width);
-    top = std::min(top, row.y);
-  }
-  const int margin = std::max(16, 2 * std::max(GetSystemMetrics(SM_CXDRAG),
-                                               GetSystemMetrics(SM_CYDRAG)));
-  g_drag_outside = strip->count == 0 || pointer_x < left - margin || pointer_x > right + margin ||
-                   pointer_y < top - margin || pointer_y > strip->content_bottom + margin;
-  if (g_drag_outside) {
+  (void)point;
+  g_drag_outside = false;
+  POINT cursor{};
+  if (!GetCursorPos(&cursor)) {
     ClearDropHit();
     return;
   }
-  SetDropHit(*strip, FindDropTarget(*strip, pointer_y, g_drag_source));
+  HWND point_window = BrowserRootAtPoint(cursor);
+  if (!point_window) {
+    g_drag_outside = true;
+    ClearDropHit();
+    return;
+  }
+  size_t count = 0;
+  const StripSnapshot* snapshots = StripSnapshots(count);
+  const StripSnapshot* target_strip = nullptr;
+  RECT target_rect{};
+  ULONGLONG newest = 0;
+  for (size_t index = 0; index < count; ++index) {
+    const StripSnapshot& candidate = snapshots[index];
+    if (!candidate.updated_at || GetTickCount64() - candidate.updated_at > 60000) {
+      continue;
+    }
+    RECT rect{};
+    HWND owner = nullptr;
+    if (!HostRectOnScreen(candidate, rect, owner) ||
+        GetAncestor(owner, GA_ROOT) != point_window || cursor.x < rect.left ||
+        cursor.x >= rect.right || cursor.y < rect.top || cursor.y >= rect.bottom) {
+      continue;
+    }
+    if (!target_strip || candidate.updated_at > newest) {
+      target_strip = &candidate;
+      target_rect = rect;
+      newest = candidate.updated_at;
+    }
+  }
+  if (!target_strip) {
+    g_drag_outside = true;
+    ClearDropHit();
+    return;
+  }
+  const UINT dpi = std::max<UINT>(96, GetDpiForWindow(point_window));
+  const int32_t pointer_x = static_cast<int32_t>(std::lround(
+      static_cast<double>(cursor.x - target_rect.left) * 96.0 / static_cast<double>(dpi)));
+  const int32_t pointer_y = static_cast<int32_t>(std::lround(
+      static_cast<double>(cursor.y - target_rect.top) * 96.0 / static_cast<double>(dpi)));
+  DropHit hit = FindDropTarget(*target_strip, pointer_x, pointer_y, g_drag_source);
+  const StripRow* source_row = nullptr;
+  const StripSnapshot* source_strip = FindStripSnapshotForTabView(g_pressed_view, &source_row);
+  if (hit.zone != kZoneNone && source_row && target_strip == source_strip) {
+    for (size_t index = 0; index < source_strip->count; ++index) {
+      if (source_strip->rows[index].tab_id != g_drag_source) {
+        continue;
+      }
+      for (size_t descendant = index + 1; descendant < source_strip->count &&
+           source_strip->rows[descendant].depth > source_row->depth; ++descendant) {
+        if (source_strip->rows[descendant].tab_id == hit.tab_id) {
+          hit = {};
+          break;
+        }
+      }
+      break;
+    }
+  }
+  if (hit.zone == kZoneNone) {
+    const StripRow* original_row = nullptr;
+    const StripSnapshot* original_strip = FindStripSnapshotForTabView(g_pressed_view,
+                                                                       &original_row);
+    if (original_strip && original_row) {
+      hit.view = g_pressed_view;
+      hit.zone = kZoneBlank;
+      target_strip = original_strip;
+    }
+  }
+  SetDropHit(*target_strip, hit);
 }
 
 void EndOwnDrag(bool cancelled) {
-  if (!g_dragging.exchange(false)) {
+  if (!g_dragging.load()) {
     ClearPress();
     return;
+  }
+  if (!cancelled) {
+    UpdateOwnedDrag(EventPoint{});  // Release location, not the last move event, decides the drop.
   }
   const int source = g_drag_source;
   const int target = g_drop_target_tab;
@@ -358,12 +444,25 @@ void EndOwnDrag(bool cancelled) {
   int window_x = 0;
   int window_y = 0;
   const bool has_window_point = CursorInBrowserWindowDip(cursor, window_x, window_y);
+  RECT sidebar{};
+  HWND sidebar_owner = nullptr;
+  const StripSnapshot* source_strip = FindStripSnapshot(g_pressed_host);
+  const bool has_sidebar = source_strip && HostRectOnScreen(*source_strip, sidebar, sidebar_owner);
+  ARB_DEBUG("owned drag release: cancelled=%d cursor=(%ld,%ld) sidebar=%s(%ld,%ld,%ld,%ld) outside=%d target=%d zone=%s",
+            cancelled ? 1 : 0, cursor.x, cursor.y, has_sidebar ? "yes" : "no",
+            has_sidebar ? sidebar.left : 0, has_sidebar ? sidebar.top : 0,
+            has_sidebar ? sidebar.right : 0, has_sidebar ? sidebar.bottom : 0,
+            outside ? 1 : 0, target, ZoneName(zone));
 
+  g_dragging = false;
+  // Restore and repaint before sending a transfer request: tabs.move may destroy the source host.
   GhostEnd();
   ClearDropHit();
   g_drag_source = 0;
   g_drag_outside = false;
   ClearPress();
+  BroadcastJson(std::string("{\"type\":\"dragEnd\",\"cancelled\":") +
+                (cancelled ? "true}" : "false}"));
 
   if (!cancelled && outside && source) {
     InterlockedIncrement(&g_drag_outs);
@@ -378,18 +477,13 @@ void EndOwnDrag(bool cancelled) {
       ARB_WARN("dragged tab %d out without a browser-relative cursor point", source);
     }
     BroadcastJson(message + "}");
-  } else if (!cancelled && source && target && zone != kZoneNone) {
+  } else if (!cancelled && source && target && zone != kZoneNone && zone != kZoneBlank) {
     InterlockedIncrement(&g_drops);
     ARB_INFO("dropped tab %d onto tab %d (%s)", source, target, ZoneName(zone));
     BroadcastJson("{\"type\":\"dropOnto\",\"draggedTabId\":" + std::to_string(source) +
                   ",\"targetTabId\":" + std::to_string(target) + ",\"zone\":\"" +
                   ZoneName(zone) + "\"}");
-  } else {
-    ARB_DEBUG("owned drag ended without a drop (cancelled %d, target %d, zone %s)",
-              cancelled ? 1 : 0, target, ZoneName(zone));
   }
-  BroadcastJson(std::string("{\"type\":\"dragEnd\",\"cancelled\":") +
-                (cancelled ? "true}" : "false}"));
   UiThreadRequestRefresh();
 }
 
@@ -517,6 +611,16 @@ void PaintDropTarget(void* tab_view, void* canvas, int32_t width, int32_t height
     return;
   }
   const int zone = g_drop_zone;
+  if (zone == kZoneBlank) {
+    const float opacity = DropIndicatorOpacity();
+    if (opacity < 1.f) {
+      RequestTabRepaint(tab_view);
+    }
+    const uint32_t accent = AccentColor(ThemeInk(tab_view));
+    StrokeLine(canvas, 6.f, 1.5f, static_cast<float>(width) - 6.f, 1.5f, 2.f,
+               Fade(accent, opacity));
+    return;
+  }
   if (zone != kZoneNest && zone != kZoneBefore && zone != kZoneAfter) {
     return;
   }
@@ -539,26 +643,6 @@ void PaintDropTarget(void* tab_view, void* canvas, int32_t width, int32_t height
   StrokeLine(canvas, 6.f, y, width_f - 6.f, y, 2.f, Fade(accent, opacity));
 }
 
-void PaintDropEnd(const void* host_view, void* canvas) {
-  if (!host_view || host_view != g_drop_host || g_drop_zone != kZoneEnd) {
-    return;
-  }
-  const StripSnapshot* strip = FindStripSnapshot(host_view);
-  if (!strip || strip->count == 0) {
-    return;
-  }
-  const float opacity = DropIndicatorOpacity();
-  if (opacity < 1.f) {
-    RequestAnimationFrame();
-  }
-  const StripRow& last = strip->rows[strip->count - 1];
-  const auto left = static_cast<float>(last.x - last.shift);
-  const auto right = static_cast<float>(last.x + last.width);
-  const auto y = static_cast<float>(strip->content_bottom) + 1.5f;
-  StrokeLine(canvas, left + 6.f, y, right - 6.f, y, 2.f,
-             Fade(AccentColor(ThemeInk(host_view)), opacity));
-}
-
 int CurrentDropTargetTabId() { return g_drop_target_tab; }
 
 int CurrentDropZone() { return g_drop_zone; }
@@ -577,6 +661,21 @@ bool InstallDragFeature(HMODULE chrome_dll, const Offsets& offsets, DragFeature&
   if (!field("ui::Event.flags_", g_geometry.event_flags) ||
       !field("ui::LocatedEvent.location_", g_geometry.event_location)) {
     ARB_WARN("offsets table lacks the event fields the drag feature needs");
+    return false;
+  }
+
+  auto* base = reinterpret_cast<uint8_t*>(chrome_dll);
+  const auto function = [&offsets, base](const char* name) -> void* {
+    const auto found = offsets.functions.find(name);
+    return found == offsets.functions.end() ? nullptr : base + found->second.rva;
+  };
+  g_bounds_in_screen = reinterpret_cast<BoundsInScreenFn>(
+      function("views::View::GetBoundsInScreen"));
+  g_get_widget = reinterpret_cast<GetWidgetFn>(function("views::View::GetWidget"));
+  g_get_native_window = reinterpret_cast<GetNativeWindowFn>(
+      function("views::Widget::GetNativeWindow"));
+  if (!g_bounds_in_screen || !g_get_widget || !g_get_native_window) {
+    ARB_WARN("offsets table lacks view-to-window geometry functions; drag feature disabled");
     return false;
   }
 
@@ -609,7 +708,6 @@ bool InstallDragFeature(HMODULE chrome_dll, const Offsets& offsets, DragFeature&
        &g_feature.capture_lost_rva},
   };
 
-  auto* base = reinterpret_cast<uint8_t*>(chrome_dll);
   for (HookPlan& plan : plans) {
     const auto found = offsets.hooks.find(plan.name);
     if (found == offsets.hooks.end()) {
@@ -659,10 +757,6 @@ bool InstallDragFeature(HMODULE chrome_dll, const Offsets& offsets, DragFeature&
     ARB_INFO("hooked %s at 0x%08x", plan.name, *plan.rva);
   }
 
-  const auto function = [&offsets, base](const char* name) -> void* {
-    const auto found = offsets.functions.find(name);
-    return found == offsets.functions.end() ? nullptr : base + found->second.rva;
-  };
   const auto base_offset = offsets.bases.find("views::View>ui::LayerOwner");
   const auto layer_field = offsets.fields.find("ui::LayerOwner.layer_");
   if (base_offset != offsets.bases.end() && layer_field != offsets.fields.end()) {

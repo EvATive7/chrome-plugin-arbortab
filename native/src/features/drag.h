@@ -27,14 +27,12 @@ bool InstallDragFeature(HMODULE chrome_dll, const Offsets& offsets, DragFeature&
 void PrepareOwnDragPress(void* tab_view, const void* event);
 void FinishOwnDragPress(bool handled);
 
-// Called from the paint hooks: highlights the current drop target (size in DIP).
+// Called from the paint hooks: highlights the current target or the original slot on blank space.
 void PaintDropTarget(void* tab_view, void* canvas, int32_t width, int32_t height);
-// Called from the container paint hook: the "drop at the end" line below the last row.
-void PaintDropEnd(const void* host_view, void* canvas);
 
 // Diagnostics.
 int CurrentDropTargetTabId();
-int CurrentDropZone();  // 0 none, 1 nest, 2 before, 3 after, 4 end
+int CurrentDropZone();  // 0 none, 1 nest, 2 before, 3 after, 4 blank
 bool DragInProgress();
 
 }  // namespace arbortab
