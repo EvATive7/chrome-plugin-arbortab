@@ -130,3 +130,5 @@ ArborTab has no ads or analytics and does not upload browsing data. See the full
 ## 📄 License
 
 [GPL-3.0-only](LICENSE)
+
+<sub>Thanks to the [LINUX DO](https://linux.do) community.</sub>
