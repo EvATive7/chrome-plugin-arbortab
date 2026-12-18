@@ -151,6 +151,7 @@ DLL 在 `chrome.dll` 映射后**立即**启动两个传输，不等偏移量，�
   - 安全取舍只在设置页、README 这些给出命令的地方说明，运行命令即视为同意；脚本里不再询问。
   - `install.ps1` 发现身边没有 `version.dll`（即一行命令模式），就通过 GitHub API 下载最新 Release 的 `arbortab-native-*-win64.zip`，解压后运行包内的 `install.ps1`。提权重启必须基于文件，所以要先落盘再运行；`uninstall.ps1` 同理，会先把自己下载到临时目录。
   - 在 `irm | iex` 下**绝不能调用 `exit`**（会关掉用户的控制台），只能 `return`/`throw`；Windows PowerShell 5.1 要显式启用 TLS 1.2 才能访问 GitHub。
+  - `install.ps1` 和 `uninstall.ps1` 必须是纯 ASCII 且无 BOM：`irm | iex` 在 PowerShell 5.1 下会按 Latin-1 解码；非 ASCII 文案应在 JSON catalog 中使用 `\uXXXX` 转义，`check_repo.py` 会检查。
   - 测试时用环境变量 `ARBORTAB_PACKAGE`（本地 zip，代替下载）和 `ARBORTAB_CHROME_DIR`（目标目录，如沙盒）。`iex` 无法传参，便携版 Chrome 也只能用 `ARBORTAB_CHROME_DIR` 指定，**测试时务必设置它，否则会装进本机 Chrome**。
 - **原生包**：`version.dll` + `arbortab-bridge.exe` + `com.arbortab.bridge.json` + `install.cmd`/`install.ps1` + `uninstall.cmd`/`uninstall.ps1` + LICENSE，供想先检查文件再安装的用户使用。安装脚本会：
   - 找到系统级和用户级 Chrome，并要求 Chrome 已退出；

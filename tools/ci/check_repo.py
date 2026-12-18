@@ -71,7 +71,13 @@ def check_installer_locales() -> None:
     locale_names = {folder.name for folder in (REPO / "extension" / "_locales").iterdir() if folder.is_dir()}
     for name in ("install.ps1", "uninstall.ps1"):
         path = REPO / "packaging" / "windows" / name
-        text = path.read_text(encoding="utf-8-sig")
+        raw = path.read_bytes()
+        relative = path.relative_to(REPO)
+        if raw.startswith(b"\xef\xbb\xbf"):
+            fail(f"{relative} must not have a UTF-8 BOM: irm | iex uses Latin-1 decoding in Windows PowerShell 5.1")
+        if any(byte > 0x7f for byte in raw):
+            fail(f"{relative} must contain only ASCII: irm | iex uses Latin-1 decoding in Windows PowerShell 5.1")
+        text = raw.decode("utf-8-sig", errors="replace")
         match = re.search(r"\$MessageCatalog = @'\r?\n(.*?)\r?\n'@ \| ConvertFrom-Json", text, re.S)
         if not match:
             fail(f"{path.relative_to(REPO)} has no embedded MessageCatalog")
